@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { motion, useMotionValue, useSpring } from "framer-motion";
-import { ArrowDown, Github, Linkedin, Mail, ChevronRight } from "lucide-react";
+import { ArrowDown, Github, Instagram, Mail, ChevronRight } from "lucide-react";
 import { SOCIAL_LINKS } from "@/lib/data";
 
 function TypingEffect({ texts }: { texts: string[] }) {
@@ -273,8 +273,8 @@ export default function Hero() {
             transition={{ duration: 0.6, delay: 0.8 }}
             className="mx-auto mt-6 max-w-lg text-base leading-relaxed text-slate-400/90 sm:text-lg lg:mx-0"
           >
-            Software engineer specializing in React, TypeScript, and data visualization.
-            I craft polished, performant interfaces that turn complex data into clear insights.
+            Full Stack Software Engineer specializing in algorithmic design and server architecture.
+            I craft polished, performant technologies that turn complex data into clear insights.
           </motion.p>
 
           {/* CTA buttons */}
@@ -325,7 +325,7 @@ export default function Hero() {
             <span className="mr-2 text-xs text-slate-600">Find me on</span>
             {[
               { icon: Github, href: SOCIAL_LINKS.github, label: "GitHub" },
-              { icon: Linkedin, href: SOCIAL_LINKS.linkedin, label: "LinkedIn" },
+              { icon: Instagram, href: SOCIAL_LINKS.instagram, label: "Instagram" },
               { icon: Mail, href: `mailto:${SOCIAL_LINKS.email}`, label: "Email" },
             ].map(({ icon: Icon, href, label }) => (
               <a

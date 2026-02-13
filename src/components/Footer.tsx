@@ -1,6 +1,6 @@
 "use client";
 
-import { Github, Linkedin, Mail } from "lucide-react";
+import { Github, Instagram, Mail } from "lucide-react";
 import { SOCIAL_LINKS } from "@/lib/data";
 
 export default function Footer() {
@@ -18,7 +18,7 @@ export default function Footer() {
         <div className="flex items-center gap-3">
           {[
             { icon: Github, href: SOCIAL_LINKS.github, label: "GitHub" },
-            { icon: Linkedin, href: SOCIAL_LINKS.linkedin, label: "LinkedIn" },
+            { icon: Instagram, href: SOCIAL_LINKS.instagram, label: "Instagram" },
             { icon: Mail, href: `mailto:${SOCIAL_LINKS.email}`, label: "Email" },
           ].map(({ icon: Icon, href, label }) => (
             <a

@@ -78,6 +78,6 @@ export const SKILLS = {
 
 export const SOCIAL_LINKS = {
   github: "https://github.com/StevenTalking",
-  linkedin: "https://linkedin.com/in/stevenbaran",
-  email: "steven.baran@example.com",
+  instagram: "https://instagram.com/Steven_Baran",
+  email: "BaranSteven74@gmail.com",
 };

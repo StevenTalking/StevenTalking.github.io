@@ -50,17 +50,17 @@ export default function About() {
             className="space-y-6 lg:col-span-3"
           >
             <p className="text-lg leading-relaxed text-slate-300">
-              I&apos;m a software engineer who thrives at the intersection of design and data.
+              I&apos;m a Full Stack Software Engineer specializing in algorithmic design and server architecture. I thrive at the intersection of code and data.
               My work is driven by the belief that even the most complex information can
-              be made accessible through thoughtful, well-crafted interfaces.
+              be made accessible through thoughtful, well-crafted technology.
             </p>
             <p className="text-base leading-relaxed text-slate-400">
               With a strong foundation in{" "}
-              <span className="font-medium text-cyan-400">React</span>,{" "}
-              <span className="font-medium text-cyan-400">TypeScript</span>, and modern
-              frontend architecture, I focus on building applications that are as
+              <span className="font-medium text-cyan-400">Machine Learning</span>,{" "}
+              <span className="font-medium text-cyan-400">Scalability</span>, and modern
+              software architecture, I focus on building applications that are as
               performant under the hood as they are polished on the surface. I&apos;m
-              particularly drawn to analytics dashboards and data-heavy interfaces
+              particularly drawn to analytics and data-heavy interfaces
               where clarity and speed are non-negotiable.
             </p>
             <p className="text-base leading-relaxed text-slate-400">
@@ -78,7 +78,7 @@ export default function About() {
               className="flex gap-10 pt-6"
             >
               {[
-                { value: "3+", label: "Years Building" },
+                { value: "14+", label: "Years Building" },
                 { value: "10+", label: "Projects Shipped" },
                 { value: "100%", label: "Passion Driven" },
               ].map((stat) => (

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Send, Github, Linkedin, Mail, ArrowUpRight } from "lucide-react";
+import { Send, Github, Instagram, Mail, ArrowUpRight } from "lucide-react";
 import SectionHeading from "@/components/SectionHeading";
 import { SOCIAL_LINKS } from "@/lib/data";
 
@@ -60,10 +60,10 @@ export default function Contact() {
                   href: SOCIAL_LINKS.github,
                 },
                 {
-                  icon: Linkedin,
-                  label: "LinkedIn",
-                  value: "Steven Baran",
-                  href: SOCIAL_LINKS.linkedin,
+                  icon: Instagram,
+                  label: "Instagram",
+                  value: "Steven_Baran",
+                  href: SOCIAL_LINKS.instagram,
                 },
               ].map((link, i) => (
                 <motion.a
