@@ -19,9 +19,18 @@ export default function Contact() {
       {/* Subtle divider */}
       <div className="pointer-events-none absolute top-0 left-1/2 h-px w-3/4 -translate-x-1/2 bg-gradient-to-r from-transparent via-white/[0.04] to-transparent" />
 
-      {/* Background accent */}
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute bottom-0 left-1/3 h-[500px] w-[700px] rounded-full bg-cyan-400/[0.015] blur-[120px]" />
+      {/* Animated glowing orb */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <motion.div
+          animate={{ scale: [1, 1.12, 1], opacity: [0.018, 0.032, 0.018] }}
+          transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute -bottom-32 left-1/4 h-[640px] w-[800px] -translate-x-1/4 rounded-full bg-cyan-400 blur-[140px]"
+        />
+        <motion.div
+          animate={{ scale: [1.1, 1, 1.1], opacity: [0.012, 0.022, 0.012] }}
+          transition={{ duration: 11, repeat: Infinity, ease: "easeInOut", delay: 2.5 }}
+          className="absolute right-0 top-1/4 h-[400px] w-[500px] rounded-full bg-violet-500 blur-[120px]"
+        />
       </div>
 
       <div className="relative mx-auto max-w-6xl px-6 lg:px-8">
@@ -75,7 +84,7 @@ export default function Contact() {
                   whileInView={{ opacity: 1, x: 0 }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.5, delay: i * 0.1 }}
-                  className="group flex items-center gap-4 rounded-xl border border-white/[0.06] bg-gradient-to-r from-white/[0.03] to-transparent p-4 transition-all duration-300 hover:border-cyan-400/20 hover:bg-white/[0.04] hover:shadow-[0_0_20px_rgba(34,211,238,0.04)]"
+                  className="group flex items-center gap-4 rounded-xl border border-white/[0.06] bg-gradient-to-r from-white/[0.03] to-transparent p-5 transition-all duration-300 hover:border-cyan-400/25 hover:bg-white/[0.05] hover:shadow-[0_0_30px_rgba(34,211,238,0.08),inset_0_0_20px_rgba(34,211,238,0.02)]"
                 >
                   <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-400/10 text-cyan-400 transition-all duration-300 group-hover:bg-cyan-400/20 group-hover:shadow-[0_0_12px_rgba(34,211,238,0.15)]">
                     <link.icon size={17} />

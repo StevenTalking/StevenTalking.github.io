@@ -12,6 +12,44 @@ const CATEGORY_ICONS: Record<string, typeof Code2> = {
   tools: Wrench,
 };
 
+const SKILL_COLORS: Record<string, string> = {
+  "React": "#61dafb",
+  "Next.js": "#94a3b8",
+  "TypeScript": "#3178c6",
+  "JavaScript": "#f7df1e",
+  "Tailwind CSS": "#38bdf8",
+  "Framer Motion": "#ff0055",
+  "HTML5": "#e34f26",
+  "CSS3": "#1572b6",
+  "Node.js": "#68a063",
+  "Express": "#94a3b8",
+  "Python": "#3776ab",
+  "REST APIs": "#f97316",
+  "GraphQL": "#e10098",
+  "PostgreSQL": "#4169e1",
+  "MongoDB": "#47a248",
+  "D3.js": "#f9a03c",
+  "Recharts": "#8b5cf6",
+  "Mapbox GL": "#22d3ee",
+  "Chart.js": "#ff6384",
+  "WebGL": "#e11d48",
+  "GeoJSON": "#10b981",
+  "Git": "#f05032",
+  "GitHub Actions": "#2088ff",
+  "Docker": "#2496ed",
+  "Vercel": "#94a3b8",
+  "Figma": "#f24e1e",
+  "Jest": "#c21325",
+  "Storybook": "#ff4785",
+  "VS Code": "#007acc",
+};
+
+function skillAbbr(name: string): string {
+  const words = name.replace(/[^a-zA-Z0-9 ]/g, " ").split(" ").filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  return name.slice(0, 2).toUpperCase();
+}
+
 export default function Skills() {
   const categories = Object.entries(SKILLS);
 
@@ -42,7 +80,7 @@ export default function Skills() {
                   delay: catIndex * 0.1,
                   ease: [0.22, 1, 0.36, 1],
                 }}
-                className="group relative overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-br from-white/[0.03] to-transparent p-7 transition-all duration-500 hover:border-cyan-400/15 hover:shadow-[0_0_40px_rgba(34,211,238,0.04)] sm:p-8"
+                className="shimmer-card group relative overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-br from-white/[0.03] to-transparent p-7 transition-all duration-500 hover:border-cyan-400/20 hover:shadow-[0_0_50px_rgba(34,211,238,0.06)] sm:p-8"
               >
                 {/* Hover glow */}
                 <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-cyan-400/[0.03] opacity-0 blur-[60px] transition-opacity duration-500 group-hover:opacity-100" />
@@ -64,22 +102,35 @@ export default function Skills() {
                 </p>
 
                 {/* Skill badges */}
-                <div className="relative flex flex-wrap gap-2">
-                  {category.items.map((skill, skillIndex) => (
-                    <motion.div
-                      key={skill}
-                      initial={{ opacity: 0, scale: 0.85 }}
-                      whileInView={{ opacity: 1, scale: 1 }}
-                      viewport={{ once: true }}
-                      transition={{
-                        duration: 0.35,
-                        delay: catIndex * 0.08 + skillIndex * 0.04,
-                      }}
-                      className="cursor-default rounded-lg border border-white/[0.06] bg-white/[0.03] px-3 py-1.5 text-sm text-slate-300 transition-all duration-300 hover:border-cyan-400/30 hover:text-cyan-400 hover:bg-cyan-400/[0.06] hover:shadow-[0_0_16px_rgba(34,211,238,0.1)]"
-                    >
-                      {skill}
-                    </motion.div>
-                  ))}
+                <div className="relative grid grid-cols-2 gap-2">
+                  {category.items.map((skill, skillIndex) => {
+                    const color = SKILL_COLORS[skill] ?? "#94a3b8";
+                    const abbr = skillAbbr(skill);
+                    return (
+                      <motion.div
+                        key={skill}
+                        initial={{ opacity: 0, y: 8 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true }}
+                        transition={{
+                          duration: 0.3,
+                          delay: catIndex * 0.08 + skillIndex * 0.04,
+                        }}
+                        className="flex cursor-default items-center gap-2.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-2 text-sm text-slate-300 transition-all duration-300 hover:border-white/[0.14] hover:bg-white/[0.05] hover:text-white"
+                      >
+                        <span
+                          className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-[9px] font-bold leading-none"
+                          style={{
+                            backgroundColor: `${color}22`,
+                            color,
+                          }}
+                        >
+                          {abbr}
+                        </span>
+                        <span className="truncate text-xs">{skill}</span>
+                      </motion.div>
+                    );
+                  })}
                 </div>
               </motion.div>
             );

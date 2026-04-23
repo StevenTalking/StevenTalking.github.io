@@ -86,48 +86,65 @@ function FloatingOrb({
 
 function CodeSnippet() {
   const lines = [
-    { indent: 0, content: [{ text: "const ", color: "text-purple-400" }, { text: "developer", color: "text-cyan-300" }, { text: " = {", color: "text-white" }] },
-    { indent: 1, content: [{ text: "name", color: "text-cyan-300" }, { text: ": ", color: "text-white" }, { text: '"Steven Baran"', color: "text-green-400" }, { text: ",", color: "text-white" }] },
-    { indent: 1, content: [{ text: "role", color: "text-cyan-300" }, { text: ": ", color: "text-white" }, { text: '"Software Engineer"', color: "text-green-400" }, { text: ",", color: "text-white" }] },
-    { indent: 1, content: [{ text: "stack", color: "text-cyan-300" }, { text: ": ", color: "text-white" }, { text: '["React", "TypeScript", "Next.js"]', color: "text-yellow-300" }, { text: ",", color: "text-white" }] },
-    { indent: 1, content: [{ text: "focus", color: "text-cyan-300" }, { text: ": ", color: "text-white" }, { text: '"Data Visualization"', color: "text-green-400" }, { text: ",", color: "text-white" }] },
-    { indent: 1, content: [{ text: "coffee", color: "text-cyan-300" }, { text: ": ", color: "text-white" }, { text: "Infinity", color: "text-yellow-300" }, { text: ",", color: "text-white" }] },
-    { indent: 0, content: [{ text: "};", color: "text-white" }] },
+    { indent: 0, content: [{ text: "const ", color: "text-[#c586c0]" }, { text: "developer", color: "text-[#9cdcfe]" }, { text: " = {", color: "text-slate-300" }] },
+    { indent: 1, content: [{ text: "name", color: "text-[#9cdcfe]" }, { text: ": ", color: "text-slate-400" }, { text: '"Steven Baran"', color: "text-[#ce9178]" }, { text: ",", color: "text-slate-400" }] },
+    { indent: 1, content: [{ text: "role", color: "text-[#9cdcfe]" }, { text: ": ", color: "text-slate-400" }, { text: '"Software Engineer"', color: "text-[#ce9178]" }, { text: ",", color: "text-slate-400" }] },
+    { indent: 1, content: [{ text: "stack", color: "text-[#9cdcfe]" }, { text: ": ", color: "text-slate-400" }, { text: "[", color: "text-yellow-300" }, { text: '"React"', color: "text-[#ce9178]" }, { text: ", ", color: "text-slate-400" }, { text: '"TypeScript"', color: "text-[#ce9178]" }, { text: ", ", color: "text-slate-400" }, { text: '"Next.js"', color: "text-[#ce9178]" }, { text: "]", color: "text-yellow-300" }, { text: ",", color: "text-slate-400" }] },
+    { indent: 1, content: [{ text: "focus", color: "text-[#9cdcfe]" }, { text: ": ", color: "text-slate-400" }, { text: '"Data Visualization"', color: "text-[#ce9178]" }, { text: ",", color: "text-slate-400" }] },
+    { indent: 1, content: [{ text: "coffee", color: "text-[#9cdcfe]" }, { text: ": ", color: "text-slate-400" }, { text: "Infinity", color: "text-[#b5cea8]" }, { text: ",", color: "text-slate-400" }] },
+    { indent: 0, content: [{ text: "};", color: "text-slate-300" }] },
   ];
 
   return (
     <motion.div
-      initial={{ opacity: 0, x: 50, rotateY: -5 }}
-      animate={{ opacity: 1, x: 0, rotateY: 0 }}
+      initial={{ opacity: 0, x: 50 }}
+      animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 1, delay: 1.2, ease: [0.22, 1, 0.36, 1] }}
-      className="hidden w-full max-w-[380px] rounded-2xl border border-white/[0.06] bg-gradient-to-br from-white/[0.04] to-white/[0.01] p-6 font-mono text-sm shadow-2xl shadow-black/30 backdrop-blur-sm lg:block"
+      className="hidden w-full max-w-[400px] overflow-hidden rounded-xl border border-white/[0.08] shadow-2xl shadow-black/40 backdrop-blur-sm lg:block"
+      style={{ background: "rgba(30, 30, 46, 0.85)" }}
     >
-      {/* Window controls */}
-      <div className="mb-4 flex items-center gap-2">
-        <div className="flex items-center gap-1.5">
-          <div className="h-3 w-3 rounded-full bg-red-400/70" />
-          <div className="h-3 w-3 rounded-full bg-yellow-400/70" />
-          <div className="h-3 w-3 rounded-full bg-green-400/70" />
+      {/* VS Code title bar */}
+      <div className="border-b border-white/[0.06]" style={{ background: "rgba(24, 24, 38, 0.95)" }}>
+        {/* Traffic lights + title */}
+        <div className="flex items-center gap-3 px-4 py-2.5">
+          <div className="flex items-center gap-1.5">
+            <div className="h-3 w-3 rounded-full bg-[#ff5f57]" />
+            <div className="h-3 w-3 rounded-full bg-[#febc2e]" />
+            <div className="h-3 w-3 rounded-full bg-[#28c840]" />
+          </div>
+          <span className="flex-1 text-center font-mono text-[10px] text-slate-500">
+            portfolio.tsx — VS Code
+          </span>
         </div>
-        <div className="ml-3 flex-1 rounded-md bg-white/[0.04] px-3 py-1 text-center text-[10px] text-slate-500">
-          portfolio.tsx
+        {/* File tab row */}
+        <div className="flex text-[11px]">
+          <div className="flex items-center gap-2 border-r border-white/[0.06] border-t border-t-cyan-400/60 bg-[rgba(30,30,46,0.85)] px-4 py-1.5 text-slate-200">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" className="text-cyan-400">
+              <path d="M13.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8.5L13.5 2z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+              <path d="M13 2v7h7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+            portfolio.tsx
+          </div>
+          <div className="flex items-center px-4 py-1.5 text-slate-600">
+            index.ts
+          </div>
         </div>
       </div>
 
-      {/* Code lines */}
-      <div className="space-y-1.5">
+      {/* Code area */}
+      <div className="px-0 py-3 font-mono text-[12.5px]">
         {lines.map((line, lineIndex) => (
           <motion.div
             key={lineIndex}
-            initial={{ opacity: 0, x: -10 }}
+            initial={{ opacity: 0, x: -8 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 1.5 + lineIndex * 0.08, duration: 0.4 }}
-            className="flex items-center"
+            transition={{ delay: 1.5 + lineIndex * 0.09, duration: 0.35 }}
+            className="flex items-center px-1 py-[1px] hover:bg-white/[0.03]"
           >
-            <span className="mr-4 w-4 text-right text-[10px] text-slate-600 select-none">
+            <span className="mr-4 w-6 shrink-0 select-none text-right text-[10px] text-slate-600">
               {lineIndex + 1}
             </span>
-            <span style={{ paddingLeft: `${line.indent * 16}px` }}>
+            <span style={{ paddingLeft: `${line.indent * 18}px` }}>
               {line.content.map((segment, segIndex) => (
                 <span key={segIndex} className={segment.color}>
                   {segment.text}
@@ -138,21 +155,28 @@ function CodeSnippet() {
         ))}
       </div>
 
-      {/* Terminal prompt */}
+      {/* VS Code status bar */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ delay: 2.5 }}
-        className="mt-5 border-t border-white/[0.06] pt-3"
+        transition={{ delay: 2.4 }}
+        className="flex items-center justify-between border-t border-white/[0.05] px-4 py-1.5"
+        style={{ background: "rgba(34, 211, 238, 0.12)" }}
       >
-        <div className="flex items-center gap-2 text-xs">
-          <ChevronRight size={12} className="text-green-400" />
-          <span className="text-slate-500">Ready to collaborate</span>
+        <div className="flex items-center gap-3 font-mono text-[9px] text-cyan-400/70">
+          <span className="flex items-center gap-1">
+            <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z" opacity=".3"/><path d="M12 7a1 1 0 0 0-1 1v4a1 1 0 0 0 .553.894l3 1.5a1 1 0 1 0 .894-1.788L13 11.382V8a1 1 0 0 0-1-1z"/></svg>
+            TypeScript
+          </span>
+          <span>UTF-8</span>
+        </div>
+        <div className="flex items-center gap-1.5 font-mono text-[9px] text-cyan-400/70">
           <motion.span
             animate={{ opacity: [1, 0] }}
-            transition={{ duration: 0.8, repeat: Infinity, repeatType: "reverse" }}
-            className="inline-block h-3 w-1.5 bg-green-400/60"
+            transition={{ duration: 0.9, repeat: Infinity, repeatType: "reverse" }}
+            className="inline-block h-2 w-1 bg-green-400/70"
           />
+          <span>Ready</span>
         </div>
       </motion.div>
     </motion.div>
@@ -236,7 +260,7 @@ export default function Hero() {
           >
             Hi, I&apos;m{" "}
             <span className="relative inline-block">
-              <span className="relative z-10 bg-gradient-to-r from-cyan-400 via-cyan-300 to-cyan-400 bg-clip-text text-transparent">
+              <span className="animated-gradient-text relative z-10 bg-gradient-to-r from-cyan-400 via-sky-300 to-cyan-400 bg-clip-text text-transparent">
                 Steven Baran
               </span>
               <motion.span

@@ -6,6 +6,29 @@ import SectionHeading from "@/components/SectionHeading";
 import GlowCard from "@/components/GlowCard";
 import { PROJECTS } from "@/lib/data";
 
+const PROJECT_ACCENTS = [
+  {
+    bar: "from-cyan-400 to-sky-500",
+    bg: "rgba(34,211,238,0.04)",
+    stripe: "rgba(34,211,238,0.08)",
+  },
+  {
+    bar: "from-violet-400 to-purple-500",
+    bg: "rgba(139,92,246,0.04)",
+    stripe: "rgba(139,92,246,0.08)",
+  },
+  {
+    bar: "from-amber-400 to-orange-500",
+    bg: "rgba(245,158,11,0.04)",
+    stripe: "rgba(245,158,11,0.08)",
+  },
+  {
+    bar: "from-emerald-400 to-teal-500",
+    bg: "rgba(52,211,153,0.04)",
+    stripe: "rgba(52,211,153,0.08)",
+  },
+];
+
 export default function Projects() {
   return (
     <section id="projects" className="relative py-28 sm:py-36">
@@ -22,72 +45,119 @@ export default function Projects() {
         <SectionHeading label="Work" title="Featured Projects" />
 
         <div className="grid gap-6 md:grid-cols-2">
-          {PROJECTS.map((project, i) => (
-            <GlowCard key={project.title} delay={i * 0.12}>
-              {/* Card header */}
-              <div className="mb-5 flex items-start justify-between">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400/15 to-cyan-400/5 font-mono text-sm font-bold text-cyan-400">
-                  {String(i + 1).padStart(2, "0")}
-                </div>
-                <div className="flex items-center gap-1.5">
-                  {project.github && (
-                    <a
-                      href={project.github}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`${project.title} GitHub repository`}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-all duration-300 hover:bg-white/[0.06] hover:text-cyan-400"
-                    >
-                      <Github size={16} />
-                    </a>
-                  )}
-                  {project.live && (
-                    <a
-                      href={project.live}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`${project.title} live demo`}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-all duration-300 hover:bg-white/[0.06] hover:text-cyan-400"
-                    >
-                      <ExternalLink size={16} />
-                    </a>
-                  )}
-                </div>
-              </div>
-
-              {/* Title */}
-              <h3 className="mb-3 text-xl font-bold tracking-tight text-white transition-colors duration-300 group-hover:text-cyan-300">
-                {project.title}
-              </h3>
-
-              {/* Description */}
-              <p className="mb-5 text-sm leading-relaxed text-slate-400">
-                {project.description}
-              </p>
-
-              {/* Impact callout */}
-              <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-cyan-400/10 bg-gradient-to-r from-cyan-400/[0.04] to-transparent px-4 py-3">
-                <ArrowUpRight size={14} className="mt-0.5 shrink-0 text-cyan-400" />
-                <p className="text-xs leading-relaxed text-cyan-300/80">{project.impact}</p>
-              </div>
-
-              {/* Technologies */}
-              <div className="flex flex-wrap gap-2">
-                {project.technologies.map((tech, techIndex) => (
-                  <motion.span
-                    key={tech}
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    whileInView={{ opacity: 1, scale: 1 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: techIndex * 0.03 }}
-                    className="rounded-md border border-white/[0.06] bg-white/[0.03] px-2.5 py-1 font-mono text-[11px] text-slate-400 transition-all duration-300 hover:border-cyan-400/30 hover:text-cyan-400 hover:bg-cyan-400/[0.04]"
+          {PROJECTS.map((project, i) => {
+            const accent = PROJECT_ACCENTS[i % PROJECT_ACCENTS.length];
+            const url = project.github
+              ? project.github.replace("https://github.com/", "github.com/")
+              : "localhost:3000";
+            return (
+              <GlowCard key={project.title} delay={i * 0.12}>
+                {/* Browser chrome — bleeds to card edges via negative margin */}
+                <div className="-mx-6 -mt-6 mb-5 overflow-hidden sm:-mx-8 sm:-mt-8">
+                  {/* Colored accent bar */}
+                  <div className={`h-[3px] bg-gradient-to-r ${accent.bar}`} />
+                  {/* Browser title bar */}
+                  <div
+                    className="flex items-center gap-2 border-b border-white/[0.05] px-3 py-2"
+                    style={{ background: "rgba(15,15,25,0.6)" }}
                   >
-                    {tech}
-                  </motion.span>
-                ))}
-              </div>
-            </GlowCard>
-          ))}
+                    <div className="flex items-center gap-1">
+                      <div className="h-2 w-2 rounded-full bg-[#ff5f57]/60" />
+                      <div className="h-2 w-2 rounded-full bg-[#febc2e]/60" />
+                      <div className="h-2 w-2 rounded-full bg-[#28c840]/60" />
+                    </div>
+                    <div className="mx-auto max-w-[55%] truncate rounded bg-white/[0.04] px-3 py-0.5 text-center font-mono text-[9px] text-slate-600">
+                      {url}
+                    </div>
+                  </div>
+                  {/* Screenshot placeholder */}
+                  <div
+                    className="flex h-28 items-end justify-start px-4 pb-3"
+                    style={{
+                      background: `linear-gradient(135deg, ${accent.bg} 0%, transparent 70%)`,
+                    }}
+                  >
+                    <div className="w-full space-y-1.5 opacity-50">
+                      <div
+                        className="h-1.5 w-1/2 rounded-full"
+                        style={{ background: accent.stripe }}
+                      />
+                      <div
+                        className="h-1 w-2/3 rounded-full"
+                        style={{ background: accent.stripe, opacity: 0.7 }}
+                      />
+                      <div className="mt-2 flex gap-2">
+                        <div className="h-8 flex-1 rounded" style={{ background: accent.stripe }} />
+                        <div className="h-8 flex-1 rounded" style={{ background: accent.stripe, opacity: 0.6 }} />
+                        <div className="h-8 flex-1 rounded" style={{ background: accent.stripe, opacity: 0.4 }} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Card header row */}
+                <div className="mb-4 flex items-start justify-between">
+                  <div
+                    className={`flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br ${accent.bar} font-mono text-xs font-bold text-white/90 opacity-90`}
+                  >
+                    {String(i + 1).padStart(2, "0")}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {project.github && (
+                      <a
+                        href={project.github}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`${project.title} GitHub repository`}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-all duration-300 hover:bg-white/[0.06] hover:text-cyan-400"
+                      >
+                        <Github size={15} />
+                      </a>
+                    )}
+                    {project.live && (
+                      <a
+                        href={project.live}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`${project.title} live demo`}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-all duration-300 hover:bg-white/[0.06] hover:text-cyan-400"
+                      >
+                        <ExternalLink size={15} />
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {/* Title */}
+                <h3 className="mb-3 text-lg font-bold tracking-tight text-white transition-colors duration-300 group-hover:text-cyan-300">
+                  {project.title}
+                </h3>
+
+                {/* Description */}
+                <p className="mb-4 text-sm leading-relaxed text-slate-400">
+                  {project.description}
+                </p>
+
+                {/* Impact callout */}
+                <div className="mb-5 flex items-start gap-2.5 rounded-lg border border-cyan-400/10 bg-gradient-to-r from-cyan-400/[0.05] to-transparent px-3.5 py-2.5">
+                  <ArrowUpRight size={13} className="mt-0.5 shrink-0 text-cyan-400" />
+                  <p className="text-xs leading-relaxed text-cyan-300/80">{project.impact}</p>
+                </div>
+
+                {/* Tech pill badges */}
+                <div className="flex flex-wrap gap-1.5">
+                  {project.technologies.map((tech) => (
+                    <span
+                      key={tech}
+                      className="rounded-full border border-white/[0.07] bg-white/[0.03] px-2.5 py-0.5 font-mono text-[11px] text-slate-400 transition-all duration-300 hover:border-cyan-400/30 hover:text-cyan-400 hover:bg-cyan-400/[0.05]"
+                    >
+                      {tech}
+                    </span>
+                  ))}
+                </div>
+              </GlowCard>
+            );
+          })}
         </div>
 
         {/* "More on GitHub" link */}

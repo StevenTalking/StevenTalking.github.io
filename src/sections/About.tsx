@@ -1,8 +1,54 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Code2, BarChart3, Zap, Layers } from "lucide-react";
 import SectionHeading from "@/components/SectionHeading";
+
+function AnimatedCounter({ value, label }: { value: string; label: string }) {
+  const [display, setDisplay] = useState(0);
+  const animated = useRef(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const numeric = parseInt(value.replace(/\D/g, ""), 10);
+  const suffix = value.replace(/\d/g, "");
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !animated.current) {
+          animated.current = true;
+          const duration = 1600;
+          let start: number | null = null;
+          const tick = (now: number) => {
+            if (!start) start = now;
+            const t = Math.min((now - start) / duration, 1);
+            const eased = 1 - Math.pow(1 - t, 3);
+            setDisplay(Math.round(eased * numeric));
+            if (t < 1) requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.6 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [numeric]);
+
+  return (
+    <div ref={ref}>
+      <div className="bg-gradient-to-r from-cyan-400 to-cyan-300 bg-clip-text text-3xl font-extrabold text-transparent tabular-nums">
+        {display}{suffix}
+      </div>
+      <div className="mt-1 font-mono text-[10px] tracking-widest text-slate-500 uppercase">
+        {label}
+      </div>
+    </div>
+  );
+}
 
 const HIGHLIGHTS = [
   {
@@ -82,14 +128,7 @@ export default function About() {
                 { value: "10+", label: "Projects Shipped" },
                 { value: "100%", label: "Passion Driven" },
               ].map((stat) => (
-                <div key={stat.label}>
-                  <div className="bg-gradient-to-r from-cyan-400 to-cyan-300 bg-clip-text text-3xl font-extrabold text-transparent">
-                    {stat.value}
-                  </div>
-                  <div className="mt-1 font-mono text-[10px] tracking-widest text-slate-500 uppercase">
-                    {stat.label}
-                  </div>
-                </div>
+                <AnimatedCounter key={stat.label} value={stat.value} label={stat.label} />
               ))}
             </motion.div>
           </motion.div>
@@ -107,7 +146,7 @@ export default function About() {
                   delay: i * 0.1,
                   ease: [0.22, 1, 0.36, 1],
                 }}
-                className="group rounded-xl border border-white/[0.06] bg-gradient-to-br from-white/[0.03] to-transparent p-5 transition-all duration-500 hover:border-cyan-400/20 hover:bg-white/[0.04] hover:shadow-[0_0_30px_rgba(34,211,238,0.04)]"
+                className="group rounded-xl border border-white/[0.06] bg-gradient-to-br from-white/[0.03] to-transparent p-5 transition-all duration-500 hover:border-cyan-400/30 hover:bg-white/[0.05] hover:shadow-[0_0_40px_rgba(34,211,238,0.08),inset_0_0_24px_rgba(34,211,238,0.03)]"
               >
                 <div className="mb-3 flex items-center gap-3">
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-400/10 text-cyan-400 transition-all duration-300 group-hover:bg-cyan-400/20 group-hover:shadow-[0_0_12px_rgba(34,211,238,0.15)]">
