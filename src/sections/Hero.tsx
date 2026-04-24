@@ -1,9 +1,29 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { motion, useMotionValue, useSpring } from "framer-motion";
-import { ArrowDown, Github, Instagram, Mail, ChevronRight } from "lucide-react";
+import { ArrowDown, Mail, ChevronRight } from "lucide-react";
+
+function GithubIcon({ size = 17 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
+      <path d="M9 18c-4.51 2-5-2-7-2" />
+    </svg>
+  );
+}
+
+function InstagramIcon({ size = 17 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+    </svg>
+  );
+}
 import { SOCIAL_LINKS } from "@/lib/data";
+import NetworkBackground from "@/components/NetworkBackground";
 
 function TypingEffect({ texts }: { texts: string[] }) {
   const [textIndex, setTextIndex] = useState(0);
@@ -46,143 +66,6 @@ function TypingEffect({ texts }: { texts: string[] }) {
   );
 }
 
-function FloatingOrb({
-  delay,
-  size,
-  x,
-  y,
-  color,
-}: {
-  delay: number;
-  size: number;
-  x: string;
-  y: string;
-  color: string;
-}) {
-  return (
-    <motion.div
-      className="absolute rounded-full"
-      style={{
-        width: size,
-        height: size,
-        left: x,
-        top: y,
-        background: `radial-gradient(circle, ${color} 0%, transparent 70%)`,
-      }}
-      animate={{
-        y: [0, -20, 0, 15, 0],
-        x: [0, 10, -8, 5, 0],
-        scale: [1, 1.05, 0.95, 1.02, 1],
-      }}
-      transition={{
-        duration: 8 + delay * 2,
-        delay,
-        repeat: Infinity,
-        ease: "easeInOut",
-      }}
-    />
-  );
-}
-
-function CodeSnippet() {
-  const lines = [
-    { indent: 0, content: [{ text: "const ", color: "text-[#c586c0]" }, { text: "developer", color: "text-[#9cdcfe]" }, { text: " = {", color: "text-slate-300" }] },
-    { indent: 1, content: [{ text: "name", color: "text-[#9cdcfe]" }, { text: ": ", color: "text-slate-400" }, { text: '"Steven Baran"', color: "text-[#ce9178]" }, { text: ",", color: "text-slate-400" }] },
-    { indent: 1, content: [{ text: "role", color: "text-[#9cdcfe]" }, { text: ": ", color: "text-slate-400" }, { text: '"Software Engineer"', color: "text-[#ce9178]" }, { text: ",", color: "text-slate-400" }] },
-    { indent: 1, content: [{ text: "stack", color: "text-[#9cdcfe]" }, { text: ": ", color: "text-slate-400" }, { text: "[", color: "text-yellow-300" }, { text: '"React"', color: "text-[#ce9178]" }, { text: ", ", color: "text-slate-400" }, { text: '"TypeScript"', color: "text-[#ce9178]" }, { text: ", ", color: "text-slate-400" }, { text: '"Next.js"', color: "text-[#ce9178]" }, { text: "]", color: "text-yellow-300" }, { text: ",", color: "text-slate-400" }] },
-    { indent: 1, content: [{ text: "focus", color: "text-[#9cdcfe]" }, { text: ": ", color: "text-slate-400" }, { text: '"Data Visualization"', color: "text-[#ce9178]" }, { text: ",", color: "text-slate-400" }] },
-    { indent: 1, content: [{ text: "coffee", color: "text-[#9cdcfe]" }, { text: ": ", color: "text-slate-400" }, { text: "Infinity", color: "text-[#b5cea8]" }, { text: ",", color: "text-slate-400" }] },
-    { indent: 0, content: [{ text: "};", color: "text-slate-300" }] },
-  ];
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, x: 50 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 1, delay: 1.2, ease: [0.22, 1, 0.36, 1] }}
-      className="hidden w-full max-w-[400px] overflow-hidden rounded-xl border border-white/[0.08] shadow-2xl shadow-black/40 backdrop-blur-sm lg:block"
-      style={{ background: "rgba(30, 30, 46, 0.85)" }}
-    >
-      {/* VS Code title bar */}
-      <div className="border-b border-white/[0.06]" style={{ background: "rgba(24, 24, 38, 0.95)" }}>
-        {/* Traffic lights + title */}
-        <div className="flex items-center gap-3 px-4 py-2.5">
-          <div className="flex items-center gap-1.5">
-            <div className="h-3 w-3 rounded-full bg-[#ff5f57]" />
-            <div className="h-3 w-3 rounded-full bg-[#febc2e]" />
-            <div className="h-3 w-3 rounded-full bg-[#28c840]" />
-          </div>
-          <span className="flex-1 text-center font-mono text-[10px] text-slate-500">
-            portfolio.tsx — VS Code
-          </span>
-        </div>
-        {/* File tab row */}
-        <div className="flex text-[11px]">
-          <div className="flex items-center gap-2 border-r border-white/[0.06] border-t border-t-cyan-400/60 bg-[rgba(30,30,46,0.85)] px-4 py-1.5 text-slate-200">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" className="text-cyan-400">
-              <path d="M13.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8.5L13.5 2z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-              <path d="M13 2v7h7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-            portfolio.tsx
-          </div>
-          <div className="flex items-center px-4 py-1.5 text-slate-600">
-            index.ts
-          </div>
-        </div>
-      </div>
-
-      {/* Code area */}
-      <div className="px-0 py-3 font-mono text-[12.5px]">
-        {lines.map((line, lineIndex) => (
-          <motion.div
-            key={lineIndex}
-            initial={{ opacity: 0, x: -8 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 1.5 + lineIndex * 0.09, duration: 0.35 }}
-            className="flex items-center px-1 py-[1px] hover:bg-white/[0.03]"
-          >
-            <span className="mr-4 w-6 shrink-0 select-none text-right text-[10px] text-slate-600">
-              {lineIndex + 1}
-            </span>
-            <span style={{ paddingLeft: `${line.indent * 18}px` }}>
-              {line.content.map((segment, segIndex) => (
-                <span key={segIndex} className={segment.color}>
-                  {segment.text}
-                </span>
-              ))}
-            </span>
-          </motion.div>
-        ))}
-      </div>
-
-      {/* VS Code status bar */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 2.4 }}
-        className="flex items-center justify-between border-t border-white/[0.05] px-4 py-1.5"
-        style={{ background: "rgba(34, 211, 238, 0.12)" }}
-      >
-        <div className="flex items-center gap-3 font-mono text-[9px] text-cyan-400/70">
-          <span className="flex items-center gap-1">
-            <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z" opacity=".3"/><path d="M12 7a1 1 0 0 0-1 1v4a1 1 0 0 0 .553.894l3 1.5a1 1 0 1 0 .894-1.788L13 11.382V8a1 1 0 0 0-1-1z"/></svg>
-            TypeScript
-          </span>
-          <span>UTF-8</span>
-        </div>
-        <div className="flex items-center gap-1.5 font-mono text-[9px] text-cyan-400/70">
-          <motion.span
-            animate={{ opacity: [1, 0] }}
-            transition={{ duration: 0.9, repeat: Infinity, repeatType: "reverse" }}
-            className="inline-block h-2 w-1 bg-green-400/70"
-          />
-          <span>Ready</span>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-}
-
 export default function Hero() {
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
@@ -198,28 +81,15 @@ export default function Hero() {
     return () => window.removeEventListener("mousemove", handleMouseMove);
   }, [mouseX, mouseY]);
 
-  const orbs = useMemo(
-    () => [
-      { delay: 0, size: 500, x: "15%", y: "20%", color: "rgba(34, 211, 238, 0.04)" },
-      { delay: 2, size: 400, x: "65%", y: "30%", color: "rgba(139, 92, 246, 0.03)" },
-      { delay: 4, size: 350, x: "80%", y: "60%", color: "rgba(34, 211, 238, 0.025)" },
-    ],
-    []
-  );
-
   return (
     <section id="hero" className="relative flex min-h-screen items-center overflow-hidden">
-      {/* Animated background orbs */}
-      <div className="pointer-events-none absolute inset-0">
-        {orbs.map((orb, i) => (
-          <FloatingOrb key={i} {...orb} />
-        ))}
-      </div>
+      {/* Network particle background */}
+      <NetworkBackground />
 
-      {/* Grid pattern */}
+      {/* Grid pattern — subtle parallax overlay */}
       <motion.div
         style={{ x: springX, y: springY }}
-        className="pointer-events-none absolute inset-0 opacity-[0.025]"
+        className="pointer-events-none absolute inset-0 opacity-[0.04]"
       >
         <div
           className="h-full w-full"
@@ -231,12 +101,13 @@ export default function Hero() {
         />
       </motion.div>
 
-      {/* Gradient overlay at bottom */}
-      <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-40 bg-gradient-to-t from-navy-950 to-transparent" />
+      {/* Gradient fade at bottom */}
+      <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-40 bg-gradient-to-t from-[rgb(3,7,18)] to-transparent" />
 
-      <div className="relative mx-auto flex w-full max-w-6xl flex-col items-center gap-16 px-6 pt-28 pb-20 lg:flex-row lg:items-center lg:justify-between lg:px-8 lg:pt-0">
-        {/* Text content */}
+      {/* Hero content — left-anchored */}
+      <div className="relative mx-auto w-full max-w-6xl px-6 pb-20 pt-28 lg:px-8 lg:pt-0">
         <div className="max-w-2xl text-center lg:text-left">
+
           {/* Status badge */}
           <motion.div
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
@@ -348,8 +219,8 @@ export default function Hero() {
           >
             <span className="mr-2 text-xs text-slate-600">Find me on</span>
             {[
-              { icon: Github, href: SOCIAL_LINKS.github, label: "GitHub" },
-              { icon: Instagram, href: SOCIAL_LINKS.instagram, label: "Instagram" },
+              { icon: GithubIcon, href: SOCIAL_LINKS.github, label: "GitHub" },
+              { icon: InstagramIcon, href: SOCIAL_LINKS.instagram, label: "Instagram" },
               { icon: Mail, href: `mailto:${SOCIAL_LINKS.email}`, label: "Email" },
             ].map(({ icon: Icon, href, label }) => (
               <a
@@ -365,9 +236,6 @@ export default function Hero() {
             ))}
           </motion.div>
         </div>
-
-        {/* Code snippet */}
-        <CodeSnippet />
       </div>
 
       {/* Scroll indicator */}
