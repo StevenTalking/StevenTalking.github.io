@@ -44,7 +44,7 @@ export default function Projects() {
       <div className="relative mx-auto max-w-6xl px-6 lg:px-8">
         <SectionHeading label="Work" title="Featured Projects" />
 
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className={`grid gap-6 ${PROJECTS.length > 1 ? "md:grid-cols-2" : "mx-auto max-w-3xl"}`}>
           {PROJECTS.map((project, i) => {
             const accent = PROJECT_ACCENTS[i % PROJECT_ACCENTS.length];
             const url = project.github

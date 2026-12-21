@@ -2,15 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import { TokenBucket, LRUCache, zipfSampler, ringLoad, mulberry32 } from "@/lib/simulations";
 
 // ─── Utility ─────────────────────────────────────────────────────────────────
 
-function fmtK(n: number) {
-  return n >= 1000 ? (n / 1000).toFixed(1) + "k" : Math.round(n).toString();
-}
-function fluctuate(base: number, pct: number) {
-  return Math.max(0, base + base * pct * (Math.random() - 0.5) * 2);
-}
 function pushRolling(arr: number[], val: number, max = 22): number[] {
   return [...arr.slice(-(max - 1)), val];
 }
@@ -66,7 +61,7 @@ function BarChart({ data, color, w = 148, h = 36 }: {
 // ─── Data card ────────────────────────────────────────────────────────────────
 
 interface CardCfg {
-  id: string; title: string;
+  id: string; title: string; note: string;
   metrics: Array<{ label: string; value: string }>;
   chart: "sparkline" | "bar" | "none";
   history: number[]; color: string;
@@ -93,10 +88,11 @@ function DataCard({ cfg }: { cfg: CardCfg }) {
       }}>
         <div className="mb-2 font-mono text-[9px] font-bold tracking-[0.2em] uppercase"
           style={{ color: `${cfg.color}99` }}>{cfg.title}</div>
+        <div className="-mt-1.5 mb-2 font-mono text-[8px] tracking-wider text-slate-600">{cfg.note}</div>
         <div className={multi ? "mb-2.5 space-y-1.5" : cfg.chart !== "none" ? "mb-2.5" : ""}>
           {cfg.metrics.map((m) => (
-            <div key={m.label} className={`flex ${multi ? "items-center justify-between gap-8" : ""}`}>
-              {multi && <span className="font-mono text-[10px] text-slate-500">{m.label}</span>}
+            <div key={m.label} className="flex items-center justify-between gap-8">
+              <span className="font-mono text-[10px] text-slate-500">{m.label}</span>
               <span className="font-mono font-bold tabular-nums leading-none"
                 style={{ color: cfg.color, fontSize: multi ? "0.88rem" : "1.1rem",
                   textShadow: `0 0 20px ${cfg.color}80` }}>{m.value}</span>
@@ -128,56 +124,91 @@ interface Packet {
   progress: number; speed: number;
 }
 
+// ─── Simulation ──────────────────────────────────────────────────────────────
+
+const TICK_MS = 1500;
+const BUCKET_CAPACITY = 20;
+const BUCKET_RATE = 8;
+const LRU_SLOTS = 32;
+const LRU_KEYS = 400;
+const RING_NODES = 6;
+const RING_VNODES = 64;
+const RING_KEYS = 6000;
+
+function createSimulation() {
+  const rand = mulberry32(42);
+  const bucket = new TokenBucket(BUCKET_CAPACITY, BUCKET_RATE, 0);
+  const cache = new LRUCache<number, true>(LRU_SLOTS);
+  const nextKey = zipfSampler(LRU_KEYS, 1.0, rand);
+  let clock = 0;
+
+  const state = {
+    allowed: 0,
+    rejected: 0,
+    hitRatio: 0,
+    tokenHist: [] as number[],
+    hitHist: [] as number[],
+    ring: ringLoad(RING_NODES, RING_VNODES, RING_KEYS),
+    step() {
+      // Bursty arrivals: quiet ticks and spikes, spread over the tick window.
+      const arrivals = rand() < 0.25 ? 20 + Math.floor(rand() * 20) : 4 + Math.floor(rand() * 10);
+      const times = Array.from({ length: arrivals }, () => clock + rand() * TICK_MS).sort((a, b) => a - b);
+      let allowed = 0;
+      for (const t of times) if (bucket.tryAcquire(t)) allowed++;
+      clock += TICK_MS;
+      state.allowed = allowed;
+      state.rejected = arrivals - allowed;
+      state.tokenHist = pushRolling(state.tokenHist, bucket.available(clock));
+
+      cache.resetStats();
+      for (let i = 0; i < 300; i++) {
+        const key = nextKey();
+        if (cache.get(key) === undefined) cache.put(key, true);
+      }
+      state.hitRatio = (100 * cache.hits) / (cache.hits + cache.misses);
+      state.hitHist = pushRolling(state.hitHist, state.hitRatio);
+    },
+  };
+  for (let i = 0; i < 16; i++) state.step(); // warm up so charts start full
+  return state;
+}
+
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 export default function NetworkBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const apiReqs    = useRef(12400);
-  const dbWrite    = useRef(284);
-  const dbRead     = useRef(1200);
-  const sessions   = useRef(1200);
-  const events     = useRef(45800);
-  const apiHist    = useRef<number[]>(Array.from({ length: 16 }, () => fluctuate(12400, 0.07)));
-  const sessHist   = useRef<number[]>(Array.from({ length: 16 }, () => fluctuate(1200,  0.09)));
-  const eventsHist = useRef<number[]>(Array.from({ length: 16 }, () => fluctuate(45800, 0.16)));
-  const [, bump]   = useState(0);
+  // Real algorithms on simulated traffic. Seeded, so the server-rendered HTML
+  // and the first client render agree.
+  const sim = useRef<ReturnType<typeof createSimulation> | null>(null);
+  if (sim.current === null) sim.current = createSimulation();
+  const [, bump] = useState(0);
 
   useEffect(() => {
     const iv = setInterval(() => {
-      apiReqs.current  = fluctuate(12400, 0.07);
-      dbWrite.current  = fluctuate(284,   0.14);
-      dbRead.current   = fluctuate(1200,  0.08);
-      sessions.current = fluctuate(1200,  0.10);
-      events.current   = fluctuate(45800, 0.18);
-      apiHist.current    = pushRolling(apiHist.current,    apiReqs.current);
-      sessHist.current   = pushRolling(sessHist.current,   sessions.current);
-      eventsHist.current = pushRolling(eventsHist.current, events.current);
-      bump(n => n + 1);
-    }, 1500);
+      sim.current!.step();
+      bump((n) => n + 1);
+    }, TICK_MS);
     return () => clearInterval(iv);
   }, []);
 
+  const s = sim.current;
   const cards: CardCfg[] = [
-    { id: "api",       title: "API Gateway",
-      metrics: [{ label: "Req/s",   value: fmtK(apiReqs.current)           }],
-      chart: "sparkline", history: apiHist.current,
-      color: "#22d3ee", pos: { top: "20%", left: "37%" }, delay: 1.0 },
-    { id: "db",        title: "Database",
+    { id: "bucket", title: "Token bucket", note: `rate limiter · ${BUCKET_RATE} req/s, burst ${BUCKET_CAPACITY}`,
       metrics: [
-        { label: "Write", value: Math.round(dbWrite.current) + "/s" },
-        { label: "Read",  value: fmtK(dbRead.current) + "/s"        },
+        { label: "Allowed",  value: String(s.allowed)  },
+        { label: "Rejected", value: String(s.rejected) },
       ],
-      chart: "none", history: [],
+      chart: "sparkline", history: s.tokenHist,
+      color: "#22d3ee", pos: { top: "20%", left: "37%" }, delay: 1.0 },
+    { id: "lru", title: "LRU cache", note: `${LRU_SLOTS} slots · Zipf traffic over ${LRU_KEYS} keys`,
+      metrics: [{ label: "Hit ratio", value: `${s.hitRatio.toFixed(1)}%` }],
+      chart: "sparkline", history: s.hitHist,
       color: "#67e8f9", pos: { top: "18%", right: "2.5%" }, delay: 1.2 },
-    { id: "analytics", title: "Analytics Pipeline",
-      metrics: [{ label: "Events",  value: fmtK(events.current)             }],
-      chart: "bar", history: eventsHist.current,
-      color: "#22d3ee", pos: { top: "48%", right: "20%" }, delay: 1.4 },
-    { id: "sessions",  title: "User Sessions",
-      metrics: [{ label: "Active",  value: fmtK(sessions.current)           }],
-      chart: "sparkline", history: sessHist.current,
-      color: "#67e8f9", pos: { top: "65%", right: "2.5%" }, delay: 1.6 },
+    { id: "ring", title: "Consistent hash ring", note: `${RING_NODES} nodes × ${RING_VNODES} vnodes · ${RING_KEYS} keys`,
+      metrics: [{ label: "Max/avg load", value: `${s.ring.maxOverAvg.toFixed(2)}×` }],
+      chart: "bar", history: s.ring.counts,
+      color: "#22d3ee", pos: { top: "52%", right: "12%" }, delay: 1.4 },
   ];
 
   // ─── Canvas ──────────────────────────────────────────────────────────────────

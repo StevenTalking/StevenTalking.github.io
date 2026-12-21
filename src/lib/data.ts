@@ -7,21 +7,13 @@ export const NAV_LINKS = [
 
 export const PROJECTS = [
   {
-    title: "ReSpot Analytics Dashboard",
+    title: "ReSpot Scrape Health Dashboard",
     description:
-      "A comprehensive internal analytics dashboard designed for company-wide use, displaying valuable data points and trends through interactive visualizations. Features real-time data aggregation, customizable chart views, and exportable reports that empower stakeholders to make data-driven decisions.",
-    technologies: ["React", "TypeScript", "D3.js", "Tailwind CSS", "REST API"],
-    impact: "Streamlined reporting workflows and reduced manual data analysis time across the organization.",
+      "An internal control center for ReSpot's facility-data scraping pipeline. Each daily run's attempts, successes and failures roll up into a success rate per brand, color-coded so a degraded run stands out. From there you drill into the failed facilities and open the raw scrape record as JSON, so debugging starts at the exact failing record instead of in the logs. A Mapbox and D3 map plots the facilities across the US.",
+    technologies: ["React", "Vite", "Tailwind CSS", "Mapbox GL JS", "D3.js"],
+    impact:
+      "Built around the first question when a run degrades: which facilities failed, and what did the scraper actually get back?",
     github: "https://github.com/StevenTalking/ReSpot-internal-Dashboard-",
-    live: "",
-  },
-  {
-    title: "Mapbox Interactive Explorer",
-    description:
-      "A high-performance geospatial visualization tool built on Mapbox GL JS, enabling users to explore and interact with complex location-based datasets. Implements custom map layers, dynamic filtering, and smooth vector tile rendering for rich spatial analytics experiences.",
-    technologies: ["JavaScript", "Mapbox GL JS", "WebGL", "GeoJSON", "Node.js"],
-    impact: "Delivered sub-second map interactions with datasets containing 100K+ geographic points.",
-    github: "https://github.com/StevenTalking/mapbox-gl-js",
     live: "",
   },
 ];
