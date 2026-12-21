@@ -222,3 +222,32 @@ export class SlidingWindowLog {
     return this.log.length - this.head;
   }
 }
+
+// ─── Ring helpers for the interactive demo ───────────────────────────────────
+export type RingPoint = { hash: number; node: string };
+
+/** Sorted ring points for named servers, each with `vnodes` virtual nodes. O(N·V log(N·V)). */
+export function buildRing(nodes: string[], vnodes: number): RingPoint[] {
+  const points: RingPoint[] = [];
+  for (const node of nodes) {
+    for (let v = 0; v < vnodes; v++) points.push({ hash: fnv1a(`${node}#${v}`), node });
+  }
+  return points.sort((a, b) => a.hash - b.hash);
+}
+
+/** Owner of a hash: first point clockwise, wrapping at the top. O(log(N·V)). */
+export function ringOwner(points: RingPoint[], hash: number): string {
+  let lo = 0;
+  let hi = points.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (points[mid].hash < hash) lo = mid + 1;
+    else hi = mid;
+  }
+  return points[lo % points.length].node;
+}
+
+/** The naive alternative: hash mod N. Changing N reshuffles almost everything. */
+export function moduloOwner(nodes: string[], hash: number): string {
+  return nodes[hash % nodes.length];
+}
