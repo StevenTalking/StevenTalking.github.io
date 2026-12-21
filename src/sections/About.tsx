@@ -1,47 +1,61 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { Code2, BarChart3, Zap, Layers } from "lucide-react";
 import SectionHeading from "@/components/SectionHeading";
 
 function AnimatedCounter({ value, label }: { value: string; label: string }) {
-  const [display, setDisplay] = useState(0);
-  const animated = useRef(false);
-  const ref = useRef<HTMLDivElement>(null);
   const numeric = parseInt(value.replace(/\D/g, ""), 10);
   const suffix = value.replace(/\d/g, "");
+  const ref = useRef<HTMLDivElement>(null);
+  const numberRef = useRef<HTMLDivElement>(null);
 
+  // The real value is rendered into the static HTML, so crawlers and no-JS
+  // visitors see "14+", never "0+". The count-up only runs when the row starts
+  // below the fold, and it writes to the DOM directly instead of re-rendering.
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    const numberEl = numberRef.current;
+    if (!el || !numberEl) return;
+    if (el.getBoundingClientRect().top < window.innerHeight) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    numberEl.textContent = `0${suffix}`;
+    let rafId = 0;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && !animated.current) {
-          animated.current = true;
-          const duration = 1600;
-          let start: number | null = null;
-          const tick = (now: number) => {
-            if (!start) start = now;
-            const t = Math.min((now - start) / duration, 1);
-            const eased = 1 - Math.pow(1 - t, 3);
-            setDisplay(Math.round(eased * numeric));
-            if (t < 1) requestAnimationFrame(tick);
-          };
-          requestAnimationFrame(tick);
-          observer.disconnect();
-        }
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        const duration = 1600;
+        let start: number | null = null;
+        const tick = (now: number) => {
+          if (start === null) start = now;
+          const t = Math.min((now - start) / duration, 1);
+          const eased = 1 - Math.pow(1 - t, 3);
+          numberEl.textContent = `${Math.round(eased * numeric)}${suffix}`;
+          if (t < 1) rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
       },
       { threshold: 0.6 }
     );
     observer.observe(el);
-    return () => observer.disconnect();
-  }, [numeric]);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(rafId);
+      numberEl.textContent = `${numeric}${suffix}`;
+    };
+  }, [numeric, suffix]);
 
   return (
     <div ref={ref}>
-      <div className="bg-gradient-to-r from-cyan-400 to-cyan-300 bg-clip-text text-3xl font-extrabold text-transparent tabular-nums">
-        {display}{suffix}
+      <div
+        ref={numberRef}
+        className="bg-gradient-to-r from-cyan-400 to-cyan-300 bg-clip-text text-3xl font-extrabold text-transparent tabular-nums"
+      >
+        {numeric}
+        {suffix}
       </div>
       <div className="mt-1 font-mono text-[10px] tracking-widest text-slate-500 uppercase">
         {label}
@@ -125,8 +139,6 @@ export default function About() {
             >
               {[
                 { value: "14+", label: "Years Building" },
-                { value: "10+", label: "Projects Shipped" },
-                { value: "100%", label: "Passion Driven" },
               ].map((stat) => (
                 <AnimatedCounter key={stat.label} value={stat.value} label={stat.label} />
               ))}

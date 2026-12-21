@@ -90,16 +90,6 @@ export default function Navbar() {
                 </a>
               </li>
             ))}
-            <li className="ml-4">
-              <a
-                href="/resume.pdf"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg border border-cyan-400/30 px-4 py-2 text-sm font-medium text-cyan-400 transition-all duration-300 hover:border-cyan-400 hover:bg-cyan-400/10 hover:shadow-[0_0_20px_rgba(34,211,238,0.15)]"
-              >
-                Resume
-              </a>
-            </li>
           </ul>
 
           {/* Mobile Toggle */}
@@ -148,20 +138,6 @@ export default function Navbar() {
                   </a>
                 </motion.li>
               ))}
-              <motion.li
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.35 }}
-              >
-                <a
-                  href="/resume.pdf"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-lg border border-cyan-400/30 px-6 py-3 text-lg font-medium text-cyan-400 transition-all hover:border-cyan-400 hover:bg-cyan-400/10"
-                >
-                  Resume
-                </a>
-              </motion.li>
             </motion.ul>
           </motion.div>
         )}

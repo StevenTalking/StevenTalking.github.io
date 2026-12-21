@@ -14,6 +14,14 @@ export default function Contact() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  // Static site with no backend: hand the message to the visitor's own mail app.
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const subject = `Website message from ${formData.name || "a visitor"}`;
+    const body = `${formData.message}\n\n${formData.name}${formData.email ? ` <${formData.email}>` : ""}`;
+    window.location.href = `mailto:${SOCIAL_LINKS.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
+
   return (
     <section id="contact" className="relative py-28 sm:py-36">
       {/* Subtle divider */}
@@ -115,7 +123,7 @@ export default function Contact() {
             className="lg:col-span-3"
           >
             <form
-              onSubmit={(e) => e.preventDefault()}
+              onSubmit={handleSubmit}
               className="space-y-5 rounded-2xl border border-white/[0.06] bg-gradient-to-br from-white/[0.03] to-transparent p-7 shadow-xl shadow-black/10 sm:p-8"
             >
               <div className="grid gap-5 sm:grid-cols-2">
@@ -132,6 +140,7 @@ export default function Contact() {
                     id="name"
                     name="name"
                     type="text"
+                    required
                     value={formData.name}
                     onChange={handleChange}
                     onFocus={() => setFocusedField("name")}
@@ -153,6 +162,7 @@ export default function Contact() {
                     id="email"
                     name="email"
                     type="email"
+                    required
                     value={formData.email}
                     onChange={handleChange}
                     onFocus={() => setFocusedField("email")}
@@ -176,6 +186,7 @@ export default function Contact() {
                   id="message"
                   name="message"
                   rows={5}
+                  required
                   value={formData.message}
                   onChange={handleChange}
                   onFocus={() => setFocusedField("message")}
@@ -189,7 +200,7 @@ export default function Contact() {
                 type="submit"
                 className="group relative inline-flex w-full items-center justify-center gap-2.5 overflow-hidden rounded-xl bg-gradient-to-r from-cyan-400 to-cyan-500 px-7 py-3.5 text-sm font-semibold text-navy-950 transition-all duration-300 hover:shadow-[0_0_40px_rgba(34,211,238,0.3)]"
               >
-                <span className="relative z-10">Send Message</span>
+                <span className="relative z-10">Open in Email</span>
                 <Send
                   size={15}
                   className="relative z-10 transition-transform duration-300 group-hover:translate-x-0.5"

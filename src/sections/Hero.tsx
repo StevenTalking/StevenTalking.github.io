@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, useMotionValue, useSpring } from "framer-motion";
-import { ArrowDown, Mail, ChevronRight } from "lucide-react";
+import { Mail, ChevronRight } from "lucide-react";
 
 function GithubIcon({ size = 17 }: { size?: number }) {
   return (
@@ -195,18 +195,6 @@ export default function Hero() {
               className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-7 py-3.5 text-sm font-semibold text-slate-300 backdrop-blur-sm transition-all duration-300 hover:border-cyan-400/30 hover:bg-white/[0.05] hover:text-white hover:shadow-[0_0_20px_rgba(34,211,238,0.1)]"
             >
               Get in Touch
-            </a>
-            <a
-              href="/resume.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group inline-flex items-center gap-2 rounded-xl px-4 py-3.5 text-sm font-medium text-slate-400 transition-all duration-300 hover:text-cyan-400"
-            >
-              Resume
-              <ArrowDown
-                size={14}
-                className="transition-transform duration-300 group-hover:translate-y-0.5"
-              />
             </a>
           </motion.div>
 

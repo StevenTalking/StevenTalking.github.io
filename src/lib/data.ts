@@ -24,24 +24,6 @@ export const PROJECTS = [
     github: "https://github.com/StevenTalking/mapbox-gl-js",
     live: "",
   },
-  {
-    title: "Velocity UI Component System",
-    description:
-      "A custom-built, accessible React component library featuring a token-based design system. Includes 30+ production-ready components with dark mode support, comprehensive keyboard navigation, and extensive documentation built to accelerate frontend development velocity.",
-    technologies: ["React", "TypeScript", "Storybook", "CSS Modules", "Jest"],
-    impact: "Reduced feature development time by standardizing reusable UI patterns across teams.",
-    github: "",
-    live: "",
-  },
-  {
-    title: "FinTrack Performance Monitor",
-    description:
-      "A real-time financial performance monitoring application that visualizes portfolio metrics, market trends, and risk indicators. Built with a focus on high-frequency data updates, responsive charting, and a clean, information-dense interface designed for rapid decision-making.",
-    technologies: ["Next.js", "TypeScript", "Recharts", "WebSocket", "PostgreSQL"],
-    impact: "Enabled real-time monitoring of portfolio metrics with latency under 200ms.",
-    github: "",
-    live: "",
-  },
 ];
 
 export const SKILLS = {

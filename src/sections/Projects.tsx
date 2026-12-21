@@ -49,7 +49,7 @@ export default function Projects() {
             const accent = PROJECT_ACCENTS[i % PROJECT_ACCENTS.length];
             const url = project.github
               ? project.github.replace("https://github.com/", "github.com/")
-              : "localhost:3000";
+              : null;
             return (
               <GlowCard key={project.title} delay={i * 0.12}>
                 {/* Browser chrome — bleeds to card edges via negative margin */}
@@ -66,9 +66,11 @@ export default function Projects() {
                       <div className="h-2 w-2 rounded-full bg-[#febc2e]/60" />
                       <div className="h-2 w-2 rounded-full bg-[#28c840]/60" />
                     </div>
-                    <div className="mx-auto max-w-[55%] truncate rounded bg-white/[0.04] px-3 py-0.5 text-center font-mono text-[9px] text-slate-600">
-                      {url}
-                    </div>
+                    {url && (
+                      <div className="mx-auto max-w-[55%] truncate rounded bg-white/[0.04] px-3 py-0.5 text-center font-mono text-[9px] text-slate-600">
+                        {url}
+                      </div>
+                    )}
                   </div>
                   {/* Screenshot placeholder */}
                   <div
