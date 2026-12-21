@@ -47,8 +47,8 @@ export default function Contact() {
         <div className="grid gap-12 lg:grid-cols-5 lg:gap-16">
           {/* Left: Info (2 cols) */}
           <motion.div
-            initial={{ opacity: 0, x: -30 }}
-            whileInView={{ opacity: 1, x: 0 }}
+            initial={{ x: -30 }}
+            whileInView={{ x: 0 }}
             viewport={{ once: true, margin: "-80px" }}
             transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
             className="space-y-6 lg:col-span-2"

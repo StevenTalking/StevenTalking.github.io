@@ -161,3 +161,64 @@ export function ringLoad(nodes: number, vnodes: number, keys: number) {
   const avg = keys / nodes;
   return { counts, maxOverAvg: Math.max(...counts) / avg };
 }
+
+// ─── Fixed window counter ────────────────────────────────────────────────────
+// O(1) time and space: one counter per window. Cheap, but a client can send
+// `limit` at the end of one window and `limit` again at the start of the next,
+// so up to 2× the limit can pass in any window-length span.
+export class FixedWindow {
+  private windowStart = -Infinity;
+  private count = 0;
+
+  constructor(readonly limit: number, readonly windowMs: number) {}
+
+  tryAcquire(now: number): boolean {
+    const start = Math.floor(now / this.windowMs) * this.windowMs;
+    if (start !== this.windowStart) {
+      this.windowStart = start;
+      this.count = 0;
+    }
+    if (this.count < this.limit) {
+      this.count++;
+      return true;
+    }
+    return false;
+  }
+
+  used(now: number): number {
+    return Math.floor(now / this.windowMs) * this.windowMs === this.windowStart ? this.count : 0;
+  }
+}
+
+// ─── Sliding window log ──────────────────────────────────────────────────────
+// Exact: keeps the timestamp of every accepted request in the last window.
+// Amortized O(1) per request (each timestamp is pushed and popped once) but
+// O(limit) memory per client, which is the price of exactness.
+export class SlidingWindowLog {
+  private log: number[] = [];
+  private head = 0; // index of the oldest live entry (a queue without shift())
+
+  constructor(readonly limit: number, readonly windowMs: number) {}
+
+  private evict(now: number) {
+    while (this.head < this.log.length && this.log[this.head] <= now - this.windowMs) this.head++;
+    if (this.head > 64 && this.head * 2 > this.log.length) {
+      this.log = this.log.slice(this.head);
+      this.head = 0;
+    }
+  }
+
+  tryAcquire(now: number): boolean {
+    this.evict(now);
+    if (this.log.length - this.head < this.limit) {
+      this.log.push(now);
+      return true;
+    }
+    return false;
+  }
+
+  used(now: number): number {
+    this.evict(now);
+    return this.log.length - this.head;
+  }
+}

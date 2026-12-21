@@ -1,39 +1,67 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { SITE_URL, SOCIAL_LINKS } from "@/lib/data";
+
+const TITLE = "Steven Baran | Software Engineer";
+const DESCRIPTION =
+  "Full-stack software engineer focused on system design and algorithmic infrastructure. Try interactive demos of rate limiting, caching and consistent hashing.";
 
 export const metadata: Metadata = {
-  title: "Steven Baran | Software Engineer",
-  description:
-    "Software engineer specializing in React, TypeScript, and data visualization. Building polished, performant interfaces that turn complex data into clear insights.",
+  metadataBase: new URL(SITE_URL),
+  title: TITLE,
+  description: DESCRIPTION,
   keywords: [
     "Steven Baran",
     "Software Engineer",
-    "Frontend Developer",
-    "React",
+    "System Design",
+    "Algorithms",
+    "Rate Limiter",
+    "Distributed Systems",
+    "Full Stack",
     "TypeScript",
-    "Data Visualization",
-    "Web Development",
-    "Portfolio",
   ],
-  authors: [{ name: "Steven Baran" }],
+  authors: [{ name: "Steven Baran", url: SITE_URL }],
+  alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     locale: "en_US",
-    title: "Steven Baran | Software Engineer",
-    description:
-      "Software engineer specializing in React, TypeScript, and data visualization. Building polished, performant interfaces that turn complex data into clear insights.",
-    siteName: "Steven Baran Portfolio",
+    url: "/",
+    title: TITLE,
+    description: DESCRIPTION,
+    siteName: "Steven Baran",
+    images: [
+      {
+        url: "/og.png",
+        width: 1200,
+        height: 630,
+        alt: "Steven Baran, software engineer: system design and algorithmic infrastructure",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Steven Baran | Software Engineer",
-    description:
-      "Software engineer specializing in React, TypeScript, and data visualization.",
+    title: TITLE,
+    description: DESCRIPTION,
+    images: ["/og.png"],
   },
   robots: {
     index: true,
     follow: true,
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#050a18",
+  colorScheme: "dark",
+};
+
+const personJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  name: "Steven Baran",
+  url: SITE_URL,
+  jobTitle: "Software Engineer",
+  sameAs: [SOCIAL_LINKS.github],
 };
 
 export default function RootLayout({
@@ -46,9 +74,15 @@ export default function RootLayout({
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
+          rel="preload"
+          href="/fonts/inter-latin-var.woff2"
+          as="font"
+          type="font/woff2"
           crossOrigin="anonymous"
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd) }}
         />
       </head>
       <body className="font-sans antialiased">{children}</body>

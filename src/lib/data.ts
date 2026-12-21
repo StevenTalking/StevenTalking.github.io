@@ -1,6 +1,9 @@
+export const SITE_URL = "https://steventalking.github.io";
+
 export const NAV_LINKS = [
   { label: "About", href: "#about" },
   { label: "Projects", href: "#projects" },
+  { label: "Lab", href: "#lab" },
   { label: "Skills", href: "#skills" },
   { label: "Contact", href: "#contact" },
 ];

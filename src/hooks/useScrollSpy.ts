@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 
-const SECTIONS = ["hero", "about", "projects", "skills", "contact"];
+const SECTIONS = ["hero", "about", "projects", "lab", "skills", "contact"];
 
 export function useScrollSpy() {
   const [activeSection, setActiveSection] = useState("hero");

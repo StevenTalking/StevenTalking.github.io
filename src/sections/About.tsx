@@ -49,15 +49,16 @@ function AnimatedCounter({ value, label }: { value: string; label: string }) {
   }, [numeric, suffix]);
 
   return (
-    <div ref={ref}>
+    <div ref={ref} role="group" aria-label={`${value} ${label}`}>
       <div
+        aria-hidden="true"
         ref={numberRef}
         className="bg-gradient-to-r from-cyan-400 to-cyan-300 bg-clip-text text-3xl font-extrabold text-transparent tabular-nums"
       >
         {numeric}
         {suffix}
       </div>
-      <div className="mt-1 font-mono text-[10px] tracking-widest text-slate-500 uppercase">
+      <div aria-hidden="true" className="mt-1 font-mono text-[10px] tracking-widest text-slate-500 uppercase">
         {label}
       </div>
     </div>
@@ -103,8 +104,8 @@ export default function About() {
         <div className="grid gap-16 lg:grid-cols-5">
           {/* Text column — wider */}
           <motion.div
-            initial={{ opacity: 0, x: -30 }}
-            whileInView={{ opacity: 1, x: 0 }}
+            initial={{ x: -30 }}
+            whileInView={{ x: 0 }}
             viewport={{ once: true, margin: "-80px" }}
             transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
             className="space-y-6 lg:col-span-3"

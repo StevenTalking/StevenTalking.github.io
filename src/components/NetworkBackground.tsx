@@ -220,7 +220,9 @@ export default function NetworkBackground() {
     if (!ctxOrNull) return;
     const ctx: CanvasRenderingContext2D = ctxOrNull;
 
-    let rafId: number;
+    let rafId = 0;
+    let running = false;
+    let lastFrame = 0;
     let mouseX = -9999, mouseY = -9999;
     let frame = 0, W = 0, H = 0;
     let VX = 0, VY = 0, WORLD_Z = 0;
@@ -253,7 +255,7 @@ export default function NetworkBackground() {
 
     // ── Particle builder ──────────────────────────────────────────────────────
     function buildParticles(w: number): Particle[] {
-      const n = w < 768 ? 55 : 95;
+      const n = w < 768 ? 40 : 80;
       return Array.from({ length: n }, (): Particle => {
         const isHub = Math.random() < 0.17;
         // Bias 68% of desktop particles into the right 62% of the screen
@@ -276,7 +278,7 @@ export default function NetworkBackground() {
     }
 
     function resize() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       W = window.innerWidth;
       H = window.innerHeight;
       VX = W * 0.56;
@@ -289,7 +291,29 @@ export default function NetworkBackground() {
       ctx.scale(dpr, dpr);
       particles = buildParticles(W);
       packets   = [];
+      if (!running && frame > 0) draw();
+      if (W < 768) stop(); else if (frame > 0) start();
     }
+
+    // ── Glow sprites ─────────────────────────────────────────────────────────
+    // Hub blooms used to build two radial gradients per hub per frame. Render
+    // each colour's bloom once into an offscreen canvas and stamp it instead.
+    const SPRITE = 128;
+    const sprites = COLS.map((_, v) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = SPRITE;
+      const g = c.getContext("2d")!;
+      const h = SPRITE / 2;
+      const grad = g.createRadialGradient(h, h, 0, h, h, h);
+      grad.addColorStop(0,    col(v, 0.9));
+      grad.addColorStop(0.08, col(v, 0.55));
+      grad.addColorStop(0.28, col(v, 0.12));
+      grad.addColorStop(0.65, col(v, 0.025));
+      grad.addColorStop(1,    col(v, 0));
+      g.fillStyle = grad;
+      g.fillRect(0, 0, SPRITE, SPRITE);
+      return c;
+    });
 
     // ── Perspective grid ─────────────────────────────────────────────────────
     // Drawn once per frame as background layer — no shadowBlur, just lines.
@@ -403,19 +427,20 @@ export default function NetworkBackground() {
         ctx.lineWidth   = 2 * sc;
         ctx.stroke();
 
-        // Dot — tiny shadowBlur is OK for the small number of packets
+        // Dot plus a stamped glow (shadowBlur was a per-frame cost)
         ctx.beginPath();
         ctx.arc(x, y, 3 * sc, 0, Math.PI * 2);
         ctx.fillStyle   = `rgba(200,248,255,${sc.toFixed(3)})`;
-        ctx.shadowColor = "rgba(34,211,238,0.9)";
-        ctx.shadowBlur  = 8;
         ctx.fill();
-        ctx.shadowBlur  = 0;
+        const G = 10 * sc;
+        ctx.globalAlpha = sc * 0.8;
+        ctx.drawImage(sprites[0], x - G, y - G, G * 2, G * 2);
+        ctx.globalAlpha = 1;
       }
     }
 
     // ── Draw node ────────────────────────────────────────────────────────────
-    // No shadowBlur — replaced with layered radial gradients (much faster).
+    // Hubs stamp a pre-rendered glow sprite; small nodes use two plain circles.
     function drawNode(p: Particle) {
       const { sx, sy, sc, depth } = p;
       const pulse = Math.sin(p.pulsePhase + frame * p.pulseSpeed) * 0.12;
@@ -423,23 +448,11 @@ export default function NetworkBackground() {
       const r     = (p.radius + (p.isHub ? Math.sin(p.pulsePhase + frame * p.pulseSpeed * 0.7) * 0.8 : 0)) * sc;
 
       if (p.isHub) {
-        // Wide ambient bloom
-        const bloom = ctx.createRadialGradient(sx, sy, 0, sx, sy, r * 16);
-        bloom.addColorStop(0,    col(p.cv, a * 0.28));
-        bloom.addColorStop(0.25, col(p.cv, a * 0.10));
-        bloom.addColorStop(0.65, col(p.cv, a * 0.02));
-        bloom.addColorStop(1,    col(p.cv, 0));
-        ctx.beginPath(); ctx.arc(sx, sy, r * 16, 0, Math.PI * 2);
-        ctx.fillStyle = bloom; ctx.fill();
-
-        // Mid glow ring
-        const ring = ctx.createRadialGradient(sx, sy, 0, sx, sy, r * 4.5);
-        ring.addColorStop(0, col(p.cv, a * 0.65));
-        ring.addColorStop(1, col(p.cv, 0));
-        ctx.beginPath(); ctx.arc(sx, sy, r * 4.5, 0, Math.PI * 2);
-        ctx.fillStyle = ring; ctx.fill();
-
-        // Bright white-cyan core
+        // Bloom + ring from the pre-rendered sprite, then the bright core
+        const R = r * 16;
+        ctx.globalAlpha = Math.min(a, 1);
+        ctx.drawImage(sprites[p.cv], sx - R, sy - R, R * 2, R * 2);
+        ctx.globalAlpha = 1;
         ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2);
         ctx.fillStyle = `rgba(218,252,255,${a.toFixed(3)})`; ctx.fill();
       } else {
@@ -452,7 +465,15 @@ export default function NetworkBackground() {
     }
 
     // ── Main loop ─────────────────────────────────────────────────────────────
-    function step() {
+    function step(now = 0) {
+      if (!running) return;
+      rafId = requestAnimationFrame(step);
+      if (now - lastFrame < 1000 / 30) return; // 30 fps is plenty for a backdrop
+      lastFrame = now;
+      draw();
+    }
+
+    function draw() {
       // 1. Own dark background
       ctx.globalCompositeOperation = "source-over";
       ctx.fillStyle = "rgb(3,7,18)";
@@ -497,20 +518,9 @@ export default function NetworkBackground() {
         drawNode(p);
       }
 
-      // 4. Left-side fade — keep text area dark (desktop only)
       ctx.globalCompositeOperation = "source-over";
-      if (W >= 768) {
-        const lf = ctx.createLinearGradient(0, 0, W * 0.62, 0);
-        lf.addColorStop(0,    "rgba(3,7,18,0.93)");
-        lf.addColorStop(0.30, "rgba(3,7,18,0.65)");
-        lf.addColorStop(0.60, "rgba(3,7,18,0.06)");
-        lf.addColorStop(1,    "rgba(3,7,18,0)");
-        ctx.fillStyle = lf;
-        ctx.fillRect(0, 0, W, H);
-      }
 
       frame++;
-      rafId = requestAnimationFrame(step);
     }
 
     const onMM = (e: MouseEvent) => { mouseX = e.clientX; mouseY = e.clientY; };
@@ -520,8 +530,41 @@ export default function NetworkBackground() {
     };
     const onTE = () => { mouseX = -9999; mouseY = -9999; };
 
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let onScreen = true;
+
+    function start() {
+      // Phones get a still frame: the animation costs more battery and main-thread
+      // time than it is worth on a small screen.
+      if (running || reduceMotion || !onScreen || document.hidden || W < 768) return;
+      running = true;
+      rafId = requestAnimationFrame(step);
+    }
+    function stop() {
+      running = false;
+      cancelAnimationFrame(rafId);
+    }
+
     resize();
-    step();
+    draw(); // one static frame right away; motion starts once the page is idle
+
+    const io = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+      if (onScreen) start(); else stop();
+    });
+    io.observe(canvas);
+    const onVis = () => (document.hidden ? stop() : start());
+    document.addEventListener("visibilitychange", onVis);
+
+    // Let the page finish loading and hydrating before the animation competes
+    // for the main thread.
+    const hasIdle = typeof window.requestIdleCallback === "function";
+    const idle = (cb: () => void) =>
+      hasIdle ? window.requestIdleCallback(cb, { timeout: 3000 }) : window.setTimeout(cb, 1500);
+    let kickoff = 0;
+    const onLoad = () => { kickoff = idle(start); };
+    if (document.readyState === "complete") onLoad();
+    else window.addEventListener("load", onLoad, { once: true });
 
     window.addEventListener("resize",     resize);
     window.addEventListener("mousemove",  onMM);
@@ -530,7 +573,12 @@ export default function NetworkBackground() {
     window.addEventListener("touchend",   onTE);
 
     return () => {
-      cancelAnimationFrame(rafId);
+      stop();
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("load", onLoad);
+      if (hasIdle) window.cancelIdleCallback(kickoff);
+      else window.clearTimeout(kickoff);
       window.removeEventListener("resize",     resize);
       window.removeEventListener("mousemove",  onMM);
       window.removeEventListener("mouseleave", onML);
@@ -542,6 +590,9 @@ export default function NetworkBackground() {
   return (
     <div className="pointer-events-none absolute inset-0">
       <canvas ref={canvasRef} className="absolute inset-0" aria-hidden="true" />
+      {/* keeps the text side dark; a CSS layer is cheaper than repainting it every frame */}
+      <div className="absolute inset-0 hidden md:block"
+        style={{ background: "linear-gradient(90deg, rgba(3,7,18,0.93) 0%, rgba(3,7,18,0.65) 18.6%, rgba(3,7,18,0.06) 37.2%, rgba(3,7,18,0) 62%)" }} />
       {cards.map(cfg => <DataCard key={cfg.id} cfg={cfg} />)}
     </div>
   );

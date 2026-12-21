@@ -33,7 +33,7 @@ export default function Projects() {
   return (
     <section id="projects" className="relative py-28 sm:py-36">
       {/* Background accents */}
-      <div className="pointer-events-none absolute inset-0">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute left-0 top-1/3 h-[500px] w-[700px] rounded-full bg-cyan-400/[0.015] blur-[120px]" />
         <div className="absolute right-0 bottom-1/4 h-[400px] w-[500px] rounded-full bg-purple-500/[0.015] blur-[100px]" />
       </div>

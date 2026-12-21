@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, useMotionValue, useSpring } from "framer-motion";
+import { motion, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
 import { Mail, ChevronRight } from "lucide-react";
 
 function GithubIcon({ size = 17 }: { size?: number }) {
@@ -26,11 +26,14 @@ import { SOCIAL_LINKS } from "@/lib/data";
 import NetworkBackground from "@/components/NetworkBackground";
 
 function TypingEffect({ texts }: { texts: string[] }) {
+  const longest = texts.reduce((a, b) => (b.length > a.length ? b : a), "");
   const [textIndex, setTextIndex] = useState(0);
   const [charIndex, setCharIndex] = useState(0);
   const [isDeleting, setIsDeleting] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
+    if (reduceMotion) return;
     const currentText = texts[textIndex];
     const timeout = setTimeout(
       () => {
@@ -52,16 +55,24 @@ function TypingEffect({ texts }: { texts: string[] }) {
       isDeleting ? 25 : 55
     );
     return () => clearTimeout(timeout);
-  }, [charIndex, isDeleting, textIndex, texts]);
+  }, [charIndex, isDeleting, textIndex, texts, reduceMotion]);
 
   return (
-    <span className="font-mono text-cyan-400">
-      {texts[textIndex].slice(0, charIndex)}
-      <motion.span
-        animate={{ opacity: [1, 0] }}
-        transition={{ duration: 0.5, repeat: Infinity, repeatType: "reverse" }}
-        className="ml-0.5 inline-block h-[1.1em] w-[2px] bg-cyan-400 align-middle"
-      />
+    // The longest phrase sits invisibly in the same grid cell, so the line
+    // keeps its height while the text types and wraps (no layout shift).
+    <span className="relative inline-grid font-mono text-cyan-400 align-top">
+      <span className="invisible col-start-1 row-start-1" aria-hidden="true">
+        {longest}
+      </span>
+      <span className="col-start-1 row-start-1" aria-hidden="true">
+        {reduceMotion ? texts[0] : texts[textIndex].slice(0, charIndex)}
+        <motion.span
+          animate={{ opacity: [1, 0] }}
+          transition={{ duration: 0.5, repeat: Infinity, repeatType: "reverse" }}
+          className="ml-0.5 inline-block h-[1.1em] w-[2px] bg-cyan-400 align-middle"
+        />
+      </span>
+      <span className="sr-only">{texts.join(", ")}</span>
     </span>
   );
 }
@@ -124,7 +135,7 @@ export default function Hero() {
 
           {/* Heading */}
           <motion.h1
-            initial={{ opacity: 0, y: 30 }}
+            initial={{ y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
             className="text-4xl font-extrabold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-[3.5rem]"
@@ -145,7 +156,7 @@ export default function Hero() {
 
           {/* Typing effect */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.6 }}
             className="mt-5 text-xl text-slate-400 sm:text-2xl"
@@ -153,17 +164,17 @@ export default function Hero() {
             I build{" "}
             <TypingEffect
               texts={[
+                "systems that scale",
+                "fast, correct algorithms",
+                "reliable data pipelines",
                 "performant web applications",
-                "data-driven dashboards",
-                "beautiful user interfaces",
-                "scalable frontend systems",
               ]}
             />
           </motion.div>
 
           {/* Sub-description */}
           <motion.p
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.8 }}
             className="mx-auto mt-6 max-w-lg text-base leading-relaxed text-slate-400/90 sm:text-lg lg:mx-0"
