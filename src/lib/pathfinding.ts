@@ -176,7 +176,7 @@ export class MinHeap {
 
 // ─── Search ──────────────────────────────────────────────────────────────────
 
-export type Algorithm = "dijkstra" | "astar" | "bidirectional";
+export type Algorithm = "bfs" | "dijkstra" | "bidirectional" | "astar" | "greedy";
 
 export type SearchState = {
   /** cost from the source, Infinity if not reached */
@@ -196,10 +196,17 @@ export type SearchState = {
 };
 
 /**
- * Dijkstra, or A* with the straight-line distance to the target as heuristic.
- * Edge weights are Euclidean lengths, so that heuristic never overestimates
- * (admissible) and obeys the triangle inequality (consistent): A* returns the
- * same optimal cost while settling fewer nodes.
+ * One priority-queue search, four policies:
+ * - dijkstra: key = cost so far. Optimal.
+ * - astar: key = cost so far + straight-line distance to the target. Edge
+ *   weights are at least their Euclidean length, so that estimate never
+ *   overestimates (admissible) and obeys the triangle inequality (consistent):
+ *   same optimal cost, fewer nodes settled.
+ * - bfs: key = number of hops. Ignores weights, so it finds the route with the
+ *   fewest links, which is not the cheapest once edges have different costs.
+ * - greedy (best-first): key = straight-line distance alone. It dives at the
+ *   target and settles very few nodes, but it is not optimal.
+ * bfs and greedy keep the first parent they find, as the textbook versions do.
  *
  * `step()` settles one node and returns it (or -1 once finished), so the
  * caller can animate the search one real step at a time.
@@ -211,12 +218,17 @@ export function createSearch(G: Graph, source: number, target: number, algo: Alg
   const settledAt = new Int32Array(n).fill(-1);
   const tx = G.x[target];
   const ty = G.y[target];
-  const h = (v: number) => (algo === "astar" ? Math.hypot(G.x[v] - tx, G.y[v] - ty) : 0);
+  const dist = (v: number) => Math.hypot(G.x[v] - tx, G.y[v] - ty);
+  const hops = new Int32Array(n).fill(-1);
+  const firstParentOnly = algo === "bfs" || algo === "greedy";
+  const key = (v: number, cost: number) =>
+    algo === "astar" ? cost + dist(v) : algo === "greedy" ? dist(v) : algo === "bfs" ? hops[v] : cost;
   const open = new MinHeap();
   const state: SearchState = { g, parent, settledAt, settledCount: 0, frontier: 1, done: false, path: [], cost: Infinity };
 
   g[source] = 0;
-  open.push(source, h(source));
+  hops[source] = 0;
+  open.push(source, key(source, 0));
 
   const finish = () => {
     state.done = true;
@@ -245,10 +257,11 @@ export function createSearch(G: Graph, source: number, target: number, algo: Alg
         const v = nb[i];
         if (settledAt[v] !== -1) continue;
         const cand = g[u] + wt[i];
-        if (cand < g[v]) {
+        if (firstParentOnly ? g[v] === Infinity : cand < g[v]) {
           g[v] = cand;
           parent[v] = u;
-          open.push(v, cand + h(v));
+          hops[v] = hops[u] + 1;
+          open.push(v, key(v, cand));
         }
       }
       state.frontier = open.size;

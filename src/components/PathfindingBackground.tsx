@@ -16,21 +16,28 @@ import { mulberry32 } from "@/lib/simulations";
 // The hero background is a real shortest-path search. A random geometric graph
 // (blue-noise points, 4 nearest neighbours each) sits over a congestion field:
 // an edge costs its length times the congestion where it runs, so the best
-// route bends around the warm zones. Each route is solved three times, by
-// Dijkstra, bidirectional Dijkstra and A*, and every lit edge is a node the
-// algorithm actually settled, in the order it settled it.
+// route bends around the warm zones. Each route is solved five times: BFS,
+// Dijkstra, bidirectional Dijkstra, A* and greedy best-first. Every lit edge is
+// a node the algorithm actually settled, in the order it settled it. BFS and
+// greedy are fast but blind to cost, so their route is drawn in rose over a
+// faint trace of the true best route.
 
-const ORDER: Algorithm[] = ["dijkstra", "bidirectional", "astar"];
-const SETTLE_PER_SEC = 110;
-const PATH_MS = 1000;
-const HOLD_MS = 2200;
+const ORDER: Algorithm[] = ["bfs", "dijkstra", "bidirectional", "astar", "greedy"];
+const OPTIMAL: Record<Algorithm, boolean> = { bfs: false, dijkstra: true, bidirectional: true, astar: true, greedy: false };
+const SETTLE_PER_SEC = 150;
+const PATH_MS = 900;
+const HOLD_MS = 1800;
 const FADE_MS = 800;
 const ALGO_LABEL: Record<Algorithm, string> = {
+  bfs: "Breadth-first search",
+  greedy: "Greedy best-first",
   dijkstra: "Dijkstra",
   bidirectional: "Bidirectional Dijkstra",
   astar: "A* search",
 };
 const ALGO_LINE: Record<Algorithm, string> = {
+  bfs: "Expands one hop at a time and ignores traffic, so it finds the fewest links, not the cheapest route.",
+  greedy: "Always steps toward whatever looks closest to the target. Very few nodes, but traffic fools it.",
   dijkstra: "Grows outward from the start, always settling the cheapest node next.",
   bidirectional: "Searches from both ends at once and stops when the two frontiers can't beat the best meeting point.",
   astar: "Adds a straight-line estimate to the target. It never overshoots, so the path is still optimal.",
@@ -45,7 +52,23 @@ type Panel = {
   hops: number;
   cost: number;
   scores: Partial<Record<Algorithm, number>>;
+  /** extra cost over the best route, as a fraction (0 = optimal) */
+  extra: Partial<Record<Algorithm, number>>;
   running: boolean;
+};
+const ALGO_SHORT: Record<Algorithm, string> = {
+  bfs: "BFS",
+  dijkstra: "Dijkstra",
+  bidirectional: "Bidirectional",
+  astar: "A*",
+  greedy: "Greedy",
+};
+const ALGO_BAR: Record<Algorithm, string> = {
+  bfs: "#64748b",
+  dijkstra: "#22d3ee",
+  bidirectional: "#a78bfa",
+  astar: "#fbbf24",
+  greedy: "#fb7185",
 };
 
 // forward search: indigo → cyan → mint by cost from the source
@@ -127,6 +150,9 @@ export default function PathfindingBackground() {
     let last = 0;
     let lastPanel = 0;
     let scores: Panel["scores"] = {};
+    let extra: Panel["extra"] = {};
+    let optPath: number[] = [];
+    let optCost = Infinity;
     let raf = 0;
     let running = false;
     let onScreen = true;
@@ -265,16 +291,23 @@ export default function PathfindingBackground() {
       // Bidirectional search usually, but not always, settles fewer nodes than
       // Dijkstra. The background shows routes where the three line up in the
       // textbook order; the counts on the panel are still the real ones.
+      // On wide screens it also prefers routes where BFS and greedy visibly pay
+      // for ignoring traffic, so each of the five has a point to make.
       const textbook = (a: number, b: number) => {
-        const d = runToEnd(G, a, b, "dijkstra").settledCount;
+        const dj = runToEnd(G, a, b, "dijkstra");
         const bi = runToEnd(G, a, b, "bidirectional").settledCount;
         const as = runToEnd(G, a, b, "astar").settledCount;
-        return d > bi && bi > as;
+        if (!(dj.settledCount > bi && bi > as)) return 0;
+        if (isPhone()) return 2;
+        const bfs = runToEnd(G, a, b, "bfs").cost;
+        const gr = runToEnd(G, a, b, "greedy").cost;
+        return bfs > dj.cost * 1.04 && gr > dj.cost * 1.04 ? 2 : 1;
       };
       const zone: number[] = [];
       for (let v = 0; v < G.n; v++) if (!blocked(v)) zone.push(v);
       const want = Math.min(W, H) * (isPhone() ? 0.6 : 0.7);
       let best: [number, number, number] = [zone[0], zone[zone.length - 1], -1];
+      let fallback: [number, number] | null = null;
       let checks = 0;
       for (let tries = 0; tries < 400; tries++) {
         const a = zone[Math.floor(rand() * zone.length)];
@@ -285,13 +318,19 @@ export default function PathfindingBackground() {
         if (score <= best[2]) continue;
         if (d >= want && score >= W && checks < (isPhone() ? 3 : 12)) {
           checks++;
-          if (!textbook(a, b)) continue;
+          const level = textbook(a, b);
+          if (level === 1 && !fallback) fallback = [a, b];
+          if (level < 2) continue;
           best = [a, b, score];
+          fallback = null;
           break;
         }
         best = [a, b, score];
       }
-      [source, target] = [best[0], best[1]];
+      [source, target] = fallback ?? [best[0], best[1]];
+      const opt = runToEnd(G, source, target, "dijkstra");
+      optPath = opt.path;
+      optCost = opt.cost;
       scale = Math.hypot(G.x[source] - G.x[target], G.y[source] - G.y[target]) * 1.6;
     }
 
@@ -334,6 +373,7 @@ export default function PathfindingBackground() {
     function newRoute(now: number) {
       pickPair();
       scores = {};
+      extra = {};
       startRun(0, now);
     }
 
@@ -345,9 +385,24 @@ export default function PathfindingBackground() {
       return [G.x[P[i]] + (G.x[P[i + 1]] - G.x[P[i]]) * f, G.y[P[i]] + (G.y[P[i + 1]] - G.y[P[i]]) * f];
     }
 
+    // the true best route, faint and dashed, under a route that isn't optimal
+    function drawGhost() {
+      if (optPath.length < 2) return;
+      ctx!.setLineDash([4, 6]);
+      ctx!.strokeStyle = "rgba(253,230,138,0.45)";
+      ctx!.lineWidth = 1.4;
+      ctx!.beginPath();
+      ctx!.moveTo(G.x[optPath[0]], G.y[optPath[0]]);
+      for (let i = 1; i < optPath.length; i++) ctx!.lineTo(G.x[optPath[i]], G.y[optPath[i]]);
+      ctx!.stroke();
+      ctx!.setLineDash([]);
+    }
+
     function drawPath(frac: number) {
       const P = st.path;
       if (P.length < 2) return;
+      const good = OPTIMAL[algo];
+      if (!good) drawGhost();
       const [ex, ey] = pathPoint(frac);
       const upto = Math.floor(frac * (P.length - 1));
       const trace = () => {
@@ -360,16 +415,16 @@ export default function PathfindingBackground() {
       ctx!.lineJoin = "round";
       ctx!.globalCompositeOperation = "lighter";
       trace();
-      ctx!.strokeStyle = "rgba(251,191,36,0.14)";
+      ctx!.strokeStyle = good ? "rgba(251,191,36,0.14)" : "rgba(251,113,133,0.14)";
       ctx!.lineWidth = 10;
       ctx!.stroke();
       trace();
-      ctx!.strokeStyle = "rgba(251,146,60,0.35)";
+      ctx!.strokeStyle = good ? "rgba(251,146,60,0.35)" : "rgba(244,63,94,0.35)";
       ctx!.lineWidth = 4;
       ctx!.stroke();
       ctx!.globalCompositeOperation = "source-over";
       trace();
-      ctx!.strokeStyle = "#fde68a";
+      ctx!.strokeStyle = good ? "#fde68a" : "#fda4af";
       ctx!.lineWidth = 1.7;
       ctx!.stroke();
     }
@@ -433,6 +488,7 @@ export default function PathfindingBackground() {
         hops: Math.max(0, st.path.length - 1),
         cost: st.cost,
         scores: { ...scores },
+        extra: { ...extra },
         running: phase === "search",
       });
     }
@@ -457,6 +513,7 @@ export default function PathfindingBackground() {
         }
         if (st.done) {
           scores[algo] = st.settledCount;
+          extra[algo] = optCost > 0 && Number.isFinite(st.cost) ? Math.max(0, st.cost / optCost - 1) : 0;
           phase = "path";
           phaseStart = now;
         }
@@ -488,11 +545,14 @@ export default function PathfindingBackground() {
     // which shows both frontiers meeting, with the scores of all three.
     function drawStill(now: number) {
       const counts: Panel["scores"] = {};
-      for (const a of ["dijkstra", "astar"] as const) {
+      extra = {};
+      for (const a of ["bfs", "dijkstra", "astar", "greedy"] as const) {
         const r = createSearch(G, source, target, a);
         while (!r.state.done && r.step() !== -1);
         counts[a] = r.state.settledCount;
+        extra[a] = Math.max(0, r.state.cost / optCost - 1);
       }
+      extra.bidirectional = 0;
       startRun(ORDER.indexOf("bidirectional"), now);
       while (!st.done) {
         const u = run.step();
@@ -617,6 +677,11 @@ export default function PathfindingBackground() {
           Behind this page: a real shortest-path search over {panel.nodes} nodes with congestion. Same best route, found by
           Dijkstra in {panel.scores.dijkstra} steps, from both ends in {panel.scores.bidirectional}, by A* in{" "}
           {panel.scores.astar}.
+          {panel.scores.greedy !== undefined && (panel.extra.greedy ?? 0) >= 0.005 && (
+            <>
+              {" "}Greedy search takes {panel.scores.greedy} but pays {Math.round(100 * (panel.extra.greedy ?? 0))}% more.
+            </>
+          )}
         </p>
       )}
 
@@ -674,37 +739,53 @@ export default function PathfindingBackground() {
                 {panel.running ? "frontier" : "hops"}
               </div>
               <div>
-                <div className="text-[15px] font-bold normal-case tracking-normal text-amber-300 tabular-nums">
+                <div
+                  className={`text-[15px] font-bold normal-case tracking-normal tabular-nums ${
+                    OPTIMAL[panel.algo] ? "text-amber-300" : "text-rose-300"
+                  }`}
+                >
                   {Number.isFinite(panel.cost) ? Math.round(panel.cost) : "…"}
                 </div>
                 path cost
               </div>
             </div>
 
-            {/* the three searches on this route, side by side */}
+            {/* the five searches on this route, side by side */}
             <div className="mt-3 space-y-1.5 border-t border-white/[0.06] pt-3">
               {ORDER.map((a) => {
                 const v = panel.scores[a];
                 return (
                   <div key={a} className="flex items-center gap-2 text-[10px]">
-                    <span className={`w-[92px] truncate ${a === panel.algo ? "text-white" : "text-slate-500"}`}>
-                      {a === "bidirectional" ? "Bidirectional" : a === "astar" ? "A*" : "Dijkstra"}
+                    <span className={`w-[84px] truncate ${a === panel.algo ? "text-white" : "text-slate-500"}`}>
+                      {ALGO_SHORT[a]}
                     </span>
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.05]">
                       <div
                         className="h-full rounded-full transition-[width] duration-500"
                         style={{
                           width: v !== undefined ? `${(100 * v) / maxScore}%` : "0%",
-                          background: a === "bidirectional" ? "#a78bfa" : a === "astar" ? "#fbbf24" : "#22d3ee",
+                          background: ALGO_BAR[a],
                         }}
                       />
                     </div>
                     <span className="w-8 text-right tabular-nums text-slate-400">{v ?? "…"}</span>
+                    <span
+                      className={`w-11 text-right tabular-nums ${
+                        panel.extra[a] === undefined
+                          ? "text-slate-600"
+                          : panel.extra[a]! < 0.005
+                            ? "text-emerald-300/80"
+                            : "text-rose-300"
+                      }`}
+                    >
+                      {panel.extra[a] === undefined ? "" : panel.extra[a]! < 0.005 ? "best" : `+${Math.round(100 * panel.extra[a]!)}%`}
+                    </span>
                   </div>
                 );
               })}
               <div className="pt-1 font-sans text-[11px] leading-snug text-slate-500">
-                Nodes settled to find the same optimal route. Warm haze is congestion: edges there cost up to 3× their length.
+                Bars are nodes settled; the right column is route cost against the best. Warm haze is congestion: edges there
+                cost up to 3× their length.
               </div>
             </div>
           </div>
