@@ -49,12 +49,17 @@ function bestCandidate(n: number, x0: number, y0: number, w: number, h: number, 
   return { xs, ys };
 }
 
-/** k-nearest-neighbor graph (made undirected) over a rectangle, weights = Euclidean distance. */
+/**
+ * k-nearest-neighbor graph (made undirected) over a rectangle. An edge costs its
+ * Euclidean length times `costAt` at its midpoint (≥ 1, e.g. congestion), so the
+ * straight-line distance stays a lower bound on any path cost.
+ */
 export function buildGraph(
   n: number,
   rect: { x: number; y: number; w: number; h: number },
   rand: () => number,
-  k = 4
+  k = 4,
+  costAt: (x: number, y: number) => number = () => 1
 ): Graph {
   const { xs, ys } = bestCandidate(n, rect.x, rect.y, rect.w, rect.h, rand);
   const nbr: number[][] = Array.from({ length: n }, () => []);
@@ -64,7 +69,7 @@ export function buildGraph(
     const key = a < b ? a * n + b : b * n + a;
     if (has.has(key)) return;
     has.add(key);
-    const d = Math.hypot(xs[a] - xs[b], ys[a] - ys[b]);
+    const d = Math.hypot(xs[a] - xs[b], ys[a] - ys[b]) * Math.max(1, costAt((xs[a] + xs[b]) / 2, (ys[a] + ys[b]) / 2));
     nbr[a].push(b);
     wt[a].push(d);
     nbr[b].push(a);
@@ -116,6 +121,16 @@ export class MinHeap {
     return this.ids.length;
   }
 
+  /** Smallest priority (may belong to a stale entry, which only makes it a lower bound). */
+  peek(): number {
+    return this.ids.length ? this.pri[0] : Infinity;
+  }
+
+  /** Id at the top of the heap, without removing it. */
+  topId(): number {
+    return this.ids[0];
+  }
+
   push(id: number, p: number) {
     const ids = this.ids;
     const pri = this.pri;
@@ -161,7 +176,7 @@ export class MinHeap {
 
 // ─── Search ──────────────────────────────────────────────────────────────────
 
-export type Algorithm = "dijkstra" | "astar";
+export type Algorithm = "dijkstra" | "astar" | "bidirectional";
 
 export type SearchState = {
   /** cost from the source, Infinity if not reached */
@@ -174,6 +189,10 @@ export type SearchState = {
   done: boolean;
   path: number[];
   cost: number;
+  /** bidirectional only: 1 = settled from the source, 2 = from the target */
+  side?: Int8Array;
+  gB?: Float64Array;
+  parentB?: Int32Array;
 };
 
 /**
@@ -244,7 +263,108 @@ export function createSearch(G: Graph, source: number, target: number, algo: Alg
 
 /** Runs a search to completion (used for the still frame and in tests). */
 export function runToEnd(G: Graph, s: number, t: number, algo: Algorithm): SearchState {
-  const run = createSearch(G, s, t, algo);
+  const run = algo === "bidirectional" ? createBidirectional(G, s, t) : createSearch(G, s, t, algo);
   while (run.step() !== -1 && !run.state.done);
   return run.state;
+}
+
+/**
+ * Bidirectional Dijkstra: one search grows from the source, one from the
+ * target, always advancing whichever has the smaller next key. Every edge that
+ * joins the two settled regions offers a candidate path cost μ; once the two
+ * heap minimums add up to at least μ, no shorter path can exist, so it stops.
+ * It settles roughly two half-size balls instead of one full one.
+ */
+export function createBidirectional(G: Graph, source: number, target: number) {
+  const n = G.n;
+  const g = new Float64Array(n).fill(Infinity);
+  const gB = new Float64Array(n).fill(Infinity);
+  const parent = new Int32Array(n).fill(-1);
+  const parentB = new Int32Array(n).fill(-1);
+  const settledAt = new Int32Array(n).fill(-1);
+  const side = new Int8Array(n);
+  const doneF = new Uint8Array(n);
+  const doneB = new Uint8Array(n);
+  const openF = new MinHeap();
+  const openB = new MinHeap();
+  const state: SearchState = {
+    g, parent, settledAt, settledCount: 0, frontier: 2, done: false, path: [], cost: Infinity, side, gB, parentB,
+  };
+  let mu = Infinity;
+  let meetF = -1;
+  let meetB = -1;
+
+  g[source] = 0;
+  gB[target] = 0;
+  openF.push(source, 0);
+  openB.push(target, 0);
+
+  const finish = () => {
+    state.done = true;
+    if (meetF === -1 && source === target) {
+      state.cost = 0;
+      state.path = [source];
+      return;
+    }
+    if (meetF === -1) return;
+    state.cost = mu;
+    const left: number[] = [];
+    for (let v = meetF; v !== -1; v = parent[v]) left.push(v);
+    left.reverse();
+    const right: number[] = [];
+    for (let v = meetB; v !== -1; v = parentB[v]) right.push(v);
+    state.path = meetF === meetB ? left.concat(right.slice(1)) : left.concat(right);
+  };
+
+  const step = (): number => {
+    if (state.done) return -1;
+    while (true) {
+      // drop stale heap tops so the stopping test uses the true minimums
+      while (openF.size && doneF[openF.topId()]) openF.pop();
+      while (openB.size && doneB[openB.topId()]) openB.pop();
+      if (!openF.size || !openB.size) break;
+      if (openF.peek() + openB.peek() >= mu) break;
+      const forward = openF.peek() <= openB.peek();
+      const open = forward ? openF : openB;
+      const dist = forward ? g : gB;
+      const other = forward ? gB : g;
+      const par = forward ? parent : parentB;
+      const done = forward ? doneF : doneB;
+      const u = open.pop();
+      if (done[u]) continue; // stale entry
+      done[u] = 1;
+      if (settledAt[u] === -1) {
+        settledAt[u] = state.settledCount++;
+        side[u] = forward ? 1 : 2;
+      }
+      const nb = G.nbr[u];
+      const wt = G.w[u];
+      for (let i = 0; i < nb.length; i++) {
+        const v = nb[i];
+        const cand = dist[u] + wt[i];
+        if (!done[v] && cand < dist[v]) {
+          dist[v] = cand;
+          par[v] = u;
+          open.push(v, cand);
+        }
+        // an edge between the two searches: a complete source-to-target path
+        if (other[v] < Infinity && dist[u] + wt[i] + other[v] < mu) {
+          mu = dist[u] + wt[i] + other[v];
+          if (forward) {
+            meetF = u;
+            meetB = v;
+          } else {
+            meetF = v;
+            meetB = u;
+          }
+        }
+      }
+      state.frontier = openF.size + openB.size;
+      return u;
+    }
+    finish();
+    return -1;
+  };
+
+  return { state, step };
 }

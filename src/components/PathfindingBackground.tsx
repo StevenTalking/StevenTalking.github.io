@@ -2,49 +2,69 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, Shuffle } from "lucide-react";
-import { buildGraph, createSearch, runToEnd, type Algorithm, type Graph, type SearchState } from "@/lib/pathfinding";
+import {
+  buildGraph,
+  createBidirectional,
+  createSearch,
+  runToEnd,
+  type Algorithm,
+  type Graph,
+  type SearchState,
+} from "@/lib/pathfinding";
 import { mulberry32 } from "@/lib/simulations";
 
 // The hero background is a real shortest-path search. A random geometric graph
-// (blue-noise points, 4 nearest neighbours each) is searched twice for the same
-// route: first with Dijkstra, which grows outward in every direction, then with
-// A*, which uses the straight-line distance to the target to steer. Every glowing
-// edge is a node the algorithm actually settled, in the order it settled it.
+// (blue-noise points, 4 nearest neighbours each) sits over a congestion field:
+// an edge costs its length times the congestion where it runs, so the best
+// route bends around the warm zones. Each route is solved three times, by
+// Dijkstra, bidirectional Dijkstra and A*, and every lit edge is a node the
+// algorithm actually settled, in the order it settled it.
 
-const SETTLE_PER_SEC = 85;
-const PATH_MS = 900;
+const ORDER: Algorithm[] = ["dijkstra", "bidirectional", "astar"];
+const SETTLE_PER_SEC = 110;
+const PATH_MS = 1000;
 const HOLD_MS = 2200;
 const FADE_MS = 800;
-const ALGO_LABEL: Record<Algorithm, string> = { dijkstra: "Dijkstra", astar: "A*" };
+const ALGO_LABEL: Record<Algorithm, string> = {
+  dijkstra: "Dijkstra",
+  bidirectional: "Bidirectional Dijkstra",
+  astar: "A* search",
+};
 const ALGO_LINE: Record<Algorithm, string> = {
-  dijkstra: "grows outward in every direction, cheapest first",
-  astar: "steers toward the target with a straight-line estimate",
+  dijkstra: "Grows outward from the start, always settling the cheapest node next.",
+  bidirectional: "Searches from both ends at once and stops when the two frontiers can't beat the best meeting point.",
+  astar: "Adds a straight-line estimate to the target. It never overshoots, so the path is still optimal.",
 };
 
 type Phase = "search" | "path" | "hold" | "fade";
 type Panel = {
   algo: Algorithm;
   nodes: number;
-  edges: number;
   explored: number;
   frontier: number;
   hops: number;
   cost: number;
-  compare: { dijkstra?: number; astar?: number };
+  scores: Partial<Record<Algorithm, number>>;
   running: boolean;
 };
 
-// indigo → cyan → mint, by distance from the source
-const STOPS: [number, number, number][] = [
+// forward search: indigo → cyan → mint by cost from the source
+const FWD: [number, number, number][] = [
   [99, 102, 241],
   [34, 211, 238],
   [94, 234, 212],
 ];
-function ramp(t: number, a: number) {
-  const x = Math.min(Math.max(t, 0), 1) * (STOPS.length - 1);
-  const i = Math.min(Math.floor(x), STOPS.length - 2);
+// backward search (bidirectional, from the target): violet → orchid
+const BWD: [number, number, number][] = [
+  [139, 92, 246],
+  [192, 132, 252],
+  [240, 171, 252],
+];
+function ramp(stops: [number, number, number][], t: number, a: number) {
+  const x = Math.min(Math.max(t, 0), 1) * (stops.length - 1);
+  const i = Math.min(Math.floor(x), stops.length - 2);
   const f = x - i;
-  const c = STOPS[i].map((v, k) => Math.round(v + (STOPS[i + 1][k] - v) * f));
+  const c = stops[i].map((v, k) => Math.round(v + (stops[i + 1][k] - v) * f));
   return `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 }
 
@@ -65,6 +85,7 @@ function makeSprite(rgb: string, size = 64) {
 
 export default function PathfindingBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const veilRef = useRef<HTMLDivElement>(null);
   const control = useRef({ paused: false, newRoute: () => {} });
   const [panel, setPanel] = useState<Panel | null>(null);
   const [paused, setPaused] = useState(false);
@@ -79,29 +100,33 @@ export default function PathfindingBackground() {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const rand = mulberry32(20261221);
     const glowCyan = makeSprite("34,211,238");
+    const glowViolet = makeSprite("167,139,250");
     const glowAmber = makeSprite("251,191,36");
 
     let W = 0;
     let H = 0;
     let dpr = 1;
     let G: Graph;
-    let edgeCount = 0;
     let staticLayer: HTMLCanvasElement;
     let trail: HTMLCanvasElement;
     let tctx: CanvasRenderingContext2D;
+    let textBox = { x: 0, y: 0, w: 0, h: 0 };
+    let nameBox = { x: 0, y: 0, w: 0, h: 0 };
+    let panelBox: DOMRect | null = null;
 
     let source = 0;
     let target = 0;
+    let algoIndex = 0;
     let algo: Algorithm = "dijkstra";
-    let run: ReturnType<typeof createSearch>;
+    let run: { state: SearchState; step: () => number };
     let st: SearchState;
-    let scale = 1; // distance used to normalise colours
+    let scale = 1;
     let phase: Phase = "search";
     let phaseStart = 0;
     let budget = 0;
     let last = 0;
     let lastPanel = 0;
-    let compare: Panel["compare"] = {};
+    let scores: Panel["scores"] = {};
     let raf = 0;
     let running = false;
     let onScreen = true;
@@ -114,9 +139,43 @@ export default function PathfindingBackground() {
       const c = document.createElement("canvas");
       c.width = W * dpr;
       c.height = H * dpr;
-      const g = c.getContext("2d")!;
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.getContext("2d")!.setTransform(dpr, 0, 0, dpr, 0, 0);
       return c;
+    }
+
+    // Congestion field: a few soft hot spots. Cost multiplier is 1 to 3.
+    let blobs: { x: number; y: number; r: number; k: number }[] = [];
+    const congestion = (x: number, y: number) => {
+      let s = 0;
+      for (const b of blobs) s += b.k * Math.exp(-((x - b.x) ** 2 + (y - b.y) ** 2) / (b.r * b.r));
+      return 1 + Math.min(2, s);
+    };
+
+    function measure() {
+      const section = canvas!.closest("section");
+      const sec = section?.getBoundingClientRect();
+      const text = section?.querySelector("[data-hero-text]");
+      if (text && sec) {
+        const r = text.getBoundingClientRect();
+        textBox = { x: r.left - sec.left, y: r.top - sec.top, w: r.width, h: r.height };
+        const h1 = text.querySelector("h1")?.getBoundingClientRect();
+        if (h1) nameBox = { x: h1.left - sec.left, y: h1.top - sec.top, w: h1.width, h: h1.height };
+      }
+      const p = section?.querySelector("[data-hero-panel]");
+      if (p && sec && p.clientWidth > 0) {
+        // the panel may not be filled in yet, so reserve its usual height
+        const r = p.getBoundingClientRect();
+        const h = Math.max(r.height, 330);
+        panelBox = new DOMRect(r.left - sec.left, r.bottom - sec.top - h, r.width, h);
+      } else panelBox = null;
+      // a soft pool of shade behind the words, so the name reads over the graph
+      if (veilRef.current) {
+        const cx = textBox.x + textBox.w / 2;
+        const cy = textBox.y + textBox.h / 2;
+        veilRef.current.style.background = `radial-gradient(ellipse ${Math.round(textBox.w * 0.72)}px ${Math.round(
+          textBox.h * 0.78
+        )}px at ${Math.round(cx)}px ${Math.round(cy)}px, rgba(3,7,18,0.82) 0%, rgba(3,7,18,0.62) 45%, rgba(3,7,18,0) 100%)`;
+      }
     }
 
     function build() {
@@ -128,69 +187,122 @@ export default function PathfindingBackground() {
       canvas!.style.width = `${W}px`;
       canvas!.style.height = `${H}px`;
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      measure();
 
-      // On wide screens the graph lives right of the text column, so the search
-      // never runs underneath the words. Phones get the full width (still frame).
-      const text = canvas!.closest("section")?.querySelector("[data-hero-text]");
-      const textRight = text ? text.getBoundingClientRect().right : W * 0.45;
-      const x0 = isPhone() ? 0 : Math.min(Math.max(W * 0.4, textRight + 40), W * 0.6);
-      const rect = { x: x0, y: -10, w: W - x0 + 10, h: H + 20 };
-      const n = Math.round(Math.min(460, Math.max(130, (rect.w * rect.h) / 2400)));
-      G = buildGraph(n, rect, rand);
-      edgeCount = G.nbr.reduce((s, a) => s + a.length, 0) / 2;
+      // Hot spots stay clear of the name, so the best route tends to pass behind it.
+      const unit = Math.min(W, H);
+      const ncx = nameBox.x + nameBox.w / 2;
+      const ncy = nameBox.y + nameBox.h / 2;
+      blobs = [];
+      for (let tries = 0; blobs.length < (isPhone() ? 3 : 5) && tries < 200; tries++) {
+        const b = { x: W * (0.08 + 0.84 * rand()), y: H * (0.15 + 0.75 * rand()), r: unit * (0.12 + 0.12 * rand()), k: 1 + rand() };
+        if (Math.hypot(b.x - ncx, b.y - ncy) < b.r + Math.max(nameBox.w, nameBox.h) * 0.55) continue;
+        blobs.push(b);
+      }
+      // the graph starts below the nav bar, so no route runs through the menu
+      const navH = 72;
+      const n = Math.round(Math.min(540, Math.max(140, (W * (H - navH)) / 2500)));
+      G = buildGraph(n, { x: -10, y: navH, w: W + 20, h: H - navH + 10 }, rand, 4, congestion);
 
-      // static layer: hairline edges and quiet nodes, drawn once
+      // static layer: congestion haze, hairline edges tinted by their cost, quiet nodes
       staticLayer = layer();
       const s = staticLayer.getContext("2d")!;
+      for (const b of blobs) {
+        const g = s.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 1.3);
+        g.addColorStop(0, `rgba(244,114,182,${(0.075 * b.k).toFixed(3)})`);
+        g.addColorStop(0.5, `rgba(251,146,60,${(0.035 * b.k).toFixed(3)})`);
+        g.addColorStop(1, "rgba(251,146,60,0)");
+        s.fillStyle = g;
+        s.fillRect(b.x - b.r * 1.3, b.y - b.r * 1.3, b.r * 2.6, b.r * 2.6);
+      }
       s.lineWidth = 1;
-      s.strokeStyle = "rgba(148,163,184,0.075)";
-      s.beginPath();
       for (let u = 0; u < G.n; u++)
-        for (const v of G.nbr[u]) if (v > u) {
+        for (let i = 0; i < G.nbr[u].length; i++) {
+          const v = G.nbr[u][i];
+          if (v < u) continue;
+          const c = congestion((G.x[u] + G.x[v]) / 2, (G.y[u] + G.y[v]) / 2) - 1; // 0..2
+          s.strokeStyle = c > 0.25 ? `rgba(251,146,60,${(0.05 + 0.05 * c).toFixed(3)})` : "rgba(148,163,184,0.08)";
+          s.beginPath();
           s.moveTo(G.x[u], G.y[u]);
           s.lineTo(G.x[v], G.y[v]);
+          s.stroke();
         }
-      s.stroke();
-      s.fillStyle = "rgba(203,213,225,0.32)";
+      s.fillStyle = "rgba(203,213,225,0.3)";
       for (let u = 0; u < G.n; u++) {
         s.beginPath();
-        s.arc(G.x[u], G.y[u], 1.25, 0, Math.PI * 2);
+        s.arc(G.x[u], G.y[u], 1.2, 0, Math.PI * 2);
         s.fill();
       }
       trail = layer();
       tctx = trail.getContext("2d")!;
     }
 
-    // Pick a far-apart pair in the open part of the hero (right side on desktop).
+    // Endpoints sit off the words, the nav and the panel, on opposite sides of
+    // the text block, so the route has to cross behind the name.
     function pickPair() {
-      const minX = isPhone() ? 0.08 * W : G.x.reduce((m, v) => Math.min(m, v), W) + 0.06 * W;
-      // keep both ends clear of the caption panel (bottom right on desktop)
-      const underPanel = (v: number) => !isPhone() && G.x[v] > W * 0.97 - 350 && G.y[v] > H * 0.91 - 300;
-      const inZone = (v: number) =>
-        G.x[v] > minX && G.x[v] < W * 0.97 && G.y[v] > H * 0.14 && G.y[v] < H * 0.88 && !underPanel(v);
+      const pad = 28;
+      const top = H * (isPhone() ? 0.12 : 0.2);
+      const bottom = H * (isPhone() ? 0.78 : 0.88);
+      const inBox = (b: typeof textBox, x: number, y: number, m: number) =>
+        x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m;
+      const blocked = (v: number) => {
+        const x = G.x[v];
+        const y = G.y[v];
+        // on wide screens keep the end markers off the words; phones have no room for that
+        if (!isPhone() && inBox(textBox, x, y, pad)) return true;
+        if (isPhone() && inBox(nameBox, x, y, 8)) return true;
+        if (panelBox && x > panelBox.x - pad && x < panelBox.x + panelBox.width + pad && y > panelBox.y - pad) return true;
+        return x < W * 0.05 || x > W * 0.95 || y < top || y > bottom;
+      };
+      // does the straight line a→b pass behind the name?
+      const crossesName = (a: number, b: number) => {
+        for (let i = 1; i < 24; i++) {
+          const f = i / 24;
+          if (inBox(nameBox, G.x[a] + (G.x[b] - G.x[a]) * f, G.y[a] + (G.y[b] - G.y[a]) * f, 30)) return true;
+        }
+        return false;
+      };
+      // Bidirectional search usually, but not always, settles fewer nodes than
+      // Dijkstra. The background shows routes where the three line up in the
+      // textbook order; the counts on the panel are still the real ones.
+      const textbook = (a: number, b: number) => {
+        const d = runToEnd(G, a, b, "dijkstra").settledCount;
+        const bi = runToEnd(G, a, b, "bidirectional").settledCount;
+        const as = runToEnd(G, a, b, "astar").settledCount;
+        return d > bi && bi > as;
+      };
       const zone: number[] = [];
-      for (let v = 0; v < G.n; v++) if (inZone(v)) zone.push(v);
-      const span = Math.min(W - minX, H);
-      for (let tries = 0; tries < 200; tries++) {
+      for (let v = 0; v < G.n; v++) if (!blocked(v)) zone.push(v);
+      const want = Math.min(W, H) * (isPhone() ? 0.6 : 0.7);
+      let best: [number, number, number] = [zone[0], zone[zone.length - 1], -1];
+      let checks = 0;
+      for (let tries = 0; tries < 400; tries++) {
         const a = zone[Math.floor(rand() * zone.length)];
         const b = zone[Math.floor(rand() * zone.length)];
         if (a === b || G.comp[a] !== G.comp[b]) continue;
-        if (Math.hypot(G.x[a] - G.x[b], G.y[a] - G.y[b]) < span * 0.55) continue;
-        source = a;
-        target = b;
-        scale = Math.hypot(G.x[a] - G.x[b], G.y[a] - G.y[b]) * 1.15;
-        return;
+        const d = Math.hypot(G.x[a] - G.x[b], G.y[a] - G.y[b]);
+        const score = d + (crossesName(a, b) ? W : 0); // strongly prefer crossing behind the name
+        if (score <= best[2]) continue;
+        if (d >= want && score >= W && checks < (isPhone() ? 3 : 12)) {
+          checks++;
+          if (!textbook(a, b)) continue;
+          best = [a, b, score];
+          break;
+        }
+        best = [a, b, score];
       }
-      source = zone[0];
-      target = zone[zone.length - 1];
-      scale = Math.hypot(G.x[source] - G.x[target], G.y[source] - G.y[target]) * 1.15;
+      [source, target] = [best[0], best[1]];
+      scale = Math.hypot(G.x[source] - G.x[target], G.y[source] - G.y[target]) * 1.6;
     }
 
     function drawSettled(u: number) {
-      const p = st.parent[u];
-      const t = st.g[u] / scale;
+      const back = st.side?.[u] === 2;
+      const p = back ? st.parentB![u] : st.parent[u];
+      const cost = back ? st.gB![u] : st.g[u];
+      const t = cost / scale;
+      const color = (a: number) => ramp(back ? BWD : FWD, t, a);
       if (p !== -1) {
-        tctx.strokeStyle = ramp(t, 0.85);
+        tctx.strokeStyle = color(0.85);
         tctx.lineWidth = 1.4;
         tctx.beginPath();
         tctx.moveTo(G.x[p], G.y[p]);
@@ -198,19 +310,20 @@ export default function PathfindingBackground() {
         tctx.stroke();
       }
       tctx.globalCompositeOperation = "lighter";
-      tctx.globalAlpha = 0.55;
-      tctx.drawImage(glowCyan, G.x[u] - 9, G.y[u] - 9, 18, 18);
+      tctx.globalAlpha = 0.5;
+      tctx.drawImage(back ? glowViolet : glowCyan, G.x[u] - 9, G.y[u] - 9, 18, 18);
       tctx.globalAlpha = 1;
       tctx.globalCompositeOperation = "source-over";
-      tctx.fillStyle = ramp(t, 1);
+      tctx.fillStyle = color(1);
       tctx.beginPath();
       tctx.arc(G.x[u], G.y[u], 1.9, 0, Math.PI * 2);
       tctx.fill();
     }
 
-    function startRun(a: Algorithm, now: number) {
-      algo = a;
-      run = createSearch(G, source, target, algo);
+    function startRun(i: number, now: number) {
+      algoIndex = i;
+      algo = ORDER[i];
+      run = algo === "bidirectional" ? createBidirectional(G, source, target) : createSearch(G, source, target, algo);
       st = run.state;
       tctx.clearRect(0, 0, W, H);
       phase = "search";
@@ -220,8 +333,8 @@ export default function PathfindingBackground() {
 
     function newRoute(now: number) {
       pickPair();
-      compare = {};
-      startRun("dijkstra", now);
+      scores = {};
+      startRun(0, now);
     }
 
     function pathPoint(frac: number): [number, number] {
@@ -247,8 +360,8 @@ export default function PathfindingBackground() {
       ctx!.lineJoin = "round";
       ctx!.globalCompositeOperation = "lighter";
       trace();
-      ctx!.strokeStyle = "rgba(251,191,36,0.16)";
-      ctx!.lineWidth = 9;
+      ctx!.strokeStyle = "rgba(251,191,36,0.14)";
+      ctx!.lineWidth = 10;
       ctx!.stroke();
       trace();
       ctx!.strokeStyle = "rgba(251,146,60,0.35)";
@@ -257,18 +370,18 @@ export default function PathfindingBackground() {
       ctx!.globalCompositeOperation = "source-over";
       trace();
       ctx!.strokeStyle = "#fde68a";
-      ctx!.lineWidth = 1.6;
+      ctx!.lineWidth = 1.7;
       ctx!.stroke();
     }
 
-    function drawMarker(v: number, rgb: string, now: number, pulse: boolean) {
+    function drawMarker(v: number, kind: "start" | "goal", now: number, pulse: boolean) {
       const x = G.x[v];
       const y = G.y[v];
       const r = 7 + (pulse ? Math.sin(now / 260) * 1.5 : 0);
       ctx!.globalCompositeOperation = "lighter";
-      ctx!.drawImage(rgb === "amber" ? glowAmber : glowCyan, x - 22, y - 22, 44, 44);
+      ctx!.drawImage(kind === "goal" ? glowAmber : glowCyan, x - 22, y - 22, 44, 44);
       ctx!.globalCompositeOperation = "source-over";
-      ctx!.strokeStyle = rgb === "amber" ? "#fbbf24" : "#67e8f9";
+      ctx!.strokeStyle = kind === "goal" ? "#fbbf24" : "#67e8f9";
       ctx!.lineWidth = 1.5;
       ctx!.beginPath();
       ctx!.arc(x, y, r, 0, Math.PI * 2);
@@ -287,10 +400,12 @@ export default function PathfindingBackground() {
       // frontier: reached but not yet settled
       if (phase === "search") {
         ctx!.fillStyle = "rgba(255,255,255,0.85)";
+        const gB = st.gB;
         for (let v = 0; v < G.n; v++) {
-          if (st.g[v] < Infinity && st.settledAt[v] === -1) {
+          if (st.settledAt[v] !== -1) continue;
+          if (st.g[v] < Infinity || (gB && gB[v] < Infinity)) {
             ctx!.beginPath();
-            ctx!.arc(G.x[v], G.y[v], 2.2, 0, Math.PI * 2);
+            ctx!.arc(G.x[v], G.y[v], 2.1, 0, Math.PI * 2);
             ctx!.fill();
           }
         }
@@ -303,8 +418,8 @@ export default function PathfindingBackground() {
         ctx!.drawImage(glowAmber, cx - 18, cy - 18, 36, 36);
         ctx!.globalCompositeOperation = "source-over";
       }
-      drawMarker(source, "cyan", now, false);
-      drawMarker(target, "amber", now, phase === "search");
+      drawMarker(source, "start", now, false);
+      drawMarker(target, "goal", now, phase === "search");
     }
 
     function pushPanel(now: number, force = false) {
@@ -313,12 +428,11 @@ export default function PathfindingBackground() {
       setPanel({
         algo,
         nodes: G.n,
-        edges: edgeCount,
         explored: st.settledCount,
         frontier: st.frontier,
         hops: Math.max(0, st.path.length - 1),
         cost: st.cost,
-        compare: { ...compare },
+        scores: { ...scores },
         running: phase === "search",
       });
     }
@@ -342,7 +456,7 @@ export default function PathfindingBackground() {
           if (u !== -1) drawSettled(u);
         }
         if (st.done) {
-          compare[algo] = st.settledCount;
+          scores[algo] = st.settledCount;
           phase = "path";
           phaseStart = now;
         }
@@ -363,26 +477,30 @@ export default function PathfindingBackground() {
         const a = 1 - Math.min(t / FADE_MS, 1);
         compose(now, a, a > 0 ? 1 : 0, -1);
         if (t >= FADE_MS) {
-          if (algo === "dijkstra") startRun("astar", now);
+          if (algoIndex < ORDER.length - 1) startRun(algoIndex + 1, now);
           else newRoute(now);
         }
       }
       pushPanel(now);
     }
 
-    // A finished frame: used on phones, for reduced motion, and before motion starts.
+    // A finished frame for phones and reduced motion: the bidirectional search,
+    // which shows both frontiers meeting, with the scores of all three.
     function drawStill(now: number) {
-      const runA = runToEnd(G, source, target, "astar");
-      run = createSearch(G, source, target, "dijkstra");
-      st = run.state;
-      algo = "dijkstra";
-      tctx.clearRect(0, 0, W, H);
+      const counts: Panel["scores"] = {};
+      for (const a of ["dijkstra", "astar"] as const) {
+        const r = createSearch(G, source, target, a);
+        while (!r.state.done && r.step() !== -1);
+        counts[a] = r.state.settledCount;
+      }
+      startRun(ORDER.indexOf("bidirectional"), now);
       while (!st.done) {
         const u = run.step();
         if (u === -1) break;
         drawSettled(u);
       }
-      compare = { dijkstra: st.settledCount, astar: runA.settledCount };
+      counts.bidirectional = st.settledCount;
+      scores = counts;
       phase = "hold";
       compose(now, 1, 1, -1);
       pushPanel(now, true);
@@ -399,16 +517,19 @@ export default function PathfindingBackground() {
       cancelAnimationFrame(raf);
     }
 
-    function setup() {
+    function setup(skipBuild = false) {
       stop();
-      build();
-      pickPair();
+      if (!skipBuild) build();
       staticMode = reduceMotion || isPhone();
       setAnimated(!staticMode);
-      drawStill(performance.now());
-      if (!staticMode) {
-        compare = {};
-        startRun("dijkstra", performance.now());
+      const now = performance.now();
+      if (staticMode) {
+        pickPair();
+        drawStill(now);
+      } else {
+        newRoute(now);
+        compose(now, 1, 0, -1);
+        pushPanel(now, true);
       }
     }
 
@@ -445,15 +566,21 @@ export default function PathfindingBackground() {
 
     // Building the graph and the first frame waits until the page has loaded
     // and gone idle, so none of it competes with the first paint.
-    const init = () => {
-      setup();
-      ready = true;
-      start();
-    };
+    // Two idle slices: build the graph, then search and draw, so neither is a long task.
     const hasIdle = typeof window.requestIdleCallback === "function";
+    const later = (cb: () => void) =>
+      hasIdle ? window.requestIdleCallback(cb, { timeout: 2500 }) : window.setTimeout(cb, 600);
     let kickoff = 0;
+    const init = () => {
+      build();
+      kickoff = later(() => {
+        setup(true);
+        ready = true;
+        start();
+      });
+    };
     const onLoad = () => {
-      kickoff = hasIdle ? window.requestIdleCallback(init, { timeout: 2500 }) : window.setTimeout(init, 1200);
+      kickoff = later(init);
     };
     if (document.readyState === "complete") onLoad();
     else window.addEventListener("load", onLoad, { once: true });
@@ -475,35 +602,30 @@ export default function PathfindingBackground() {
     setPaused(control.current.paused);
   };
 
+  const maxScore = panel ? Math.max(1, ...Object.values(panel.scores).map((v) => v ?? 0)) : 1;
+
   return (
     <div className="pointer-events-none absolute inset-0">
-      {/* depth: a soft light behind the search area and a vignette at the edges */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(ellipse 55% 60% at 72% 48%, rgba(56,189,248,0.10), transparent 70%), radial-gradient(ellipse 40% 45% at 85% 75%, rgba(251,191,36,0.05), transparent 70%)",
-        }}
-      />
       <canvas ref={canvasRef} className="absolute inset-0" aria-hidden="true" />
-      {/* phones: the graph sits behind the text, so dim it for readability */}
-      <div className="absolute inset-0 bg-[rgba(3,7,18,0.6)] md:hidden" />
-      <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[rgb(3,7,18)] to-transparent" />
+      {/* shade pooled behind the words; positioned from the text's real size */}
+      <div ref={veilRef} className="absolute inset-0" />
+      <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[rgb(3,7,18)] to-transparent" />
 
       {/* small screens: one line saying what the background is */}
-      {panel && panel.compare.dijkstra !== undefined && panel.compare.astar !== undefined && (
+      {panel && panel.scores.dijkstra !== undefined && panel.scores.astar !== undefined && (
         <p className="absolute inset-x-6 bottom-24 text-center font-mono text-[10px] leading-relaxed text-slate-500 lg:hidden">
-          Behind this page: a real shortest-path search over {panel.nodes} nodes. Dijkstra settled{" "}
-          {panel.compare.dijkstra} nodes, A* found the same path settling {panel.compare.astar}.
+          Behind this page: a real shortest-path search over {panel.nodes} nodes with congestion. Same best route, found by
+          Dijkstra in {panel.scores.dijkstra} steps, from both ends in {panel.scores.bidirectional}, by A* in{" "}
+          {panel.scores.astar}.
         </p>
       )}
 
       {/* what is running, with real numbers */}
-      {panel && (
-        <div className="pointer-events-auto absolute bottom-[9%] right-[3%] hidden w-[320px] lg:block">
+      <div data-hero-panel className="pointer-events-auto absolute bottom-[8%] right-[3%] hidden w-[340px] lg:block">
+        {panel && (
           <div
             className="rounded-2xl border border-white/[0.08] p-4 font-mono shadow-2xl"
-            style={{ background: "rgba(3,7,18,0.72)", backdropFilter: "blur(14px)" }}
+            style={{ background: "rgba(3,7,18,0.74)", backdropFilter: "blur(14px)" }}
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-slate-400">
@@ -543,7 +665,7 @@ export default function PathfindingBackground() {
             <div className="mt-3 grid grid-cols-3 gap-2 text-[10px] uppercase tracking-widest text-slate-500">
               <div>
                 <div className="text-[15px] font-bold normal-case tracking-normal text-cyan-300 tabular-nums">{panel.explored}</div>
-                explored
+                settled
               </div>
               <div>
                 <div className="text-[15px] font-bold normal-case tracking-normal text-slate-200 tabular-nums">
@@ -555,22 +677,39 @@ export default function PathfindingBackground() {
                 <div className="text-[15px] font-bold normal-case tracking-normal text-amber-300 tabular-nums">
                   {Number.isFinite(panel.cost) ? Math.round(panel.cost) : "…"}
                 </div>
-                cost (px)
+                path cost
               </div>
             </div>
 
-            {panel.compare.dijkstra !== undefined && panel.compare.astar !== undefined && (
-              <div className="mt-3 border-t border-white/[0.06] pt-2.5 font-sans text-[12px] leading-snug text-slate-400">
-                Same route: Dijkstra settled <span className="text-slate-200">{panel.compare.dijkstra}</span> nodes,
-                A* only <span className="text-slate-200">{panel.compare.astar}</span>. Same cost, less work.
+            {/* the three searches on this route, side by side */}
+            <div className="mt-3 space-y-1.5 border-t border-white/[0.06] pt-3">
+              {ORDER.map((a) => {
+                const v = panel.scores[a];
+                return (
+                  <div key={a} className="flex items-center gap-2 text-[10px]">
+                    <span className={`w-[92px] truncate ${a === panel.algo ? "text-white" : "text-slate-500"}`}>
+                      {a === "bidirectional" ? "Bidirectional" : a === "astar" ? "A*" : "Dijkstra"}
+                    </span>
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.05]">
+                      <div
+                        className="h-full rounded-full transition-[width] duration-500"
+                        style={{
+                          width: v !== undefined ? `${(100 * v) / maxScore}%` : "0%",
+                          background: a === "bidirectional" ? "#a78bfa" : a === "astar" ? "#fbbf24" : "#22d3ee",
+                        }}
+                      />
+                    </div>
+                    <span className="w-8 text-right tabular-nums text-slate-400">{v ?? "…"}</span>
+                  </div>
+                );
+              })}
+              <div className="pt-1 font-sans text-[11px] leading-snug text-slate-500">
+                Nodes settled to find the same optimal route. Warm haze is congestion: edges there cost up to 3× their length.
               </div>
-            )}
-            <div className="mt-2 text-[10px] text-slate-600">
-              {panel.nodes} nodes · {panel.edges} edges · k-nearest-neighbour graph
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

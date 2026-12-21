@@ -23,7 +23,10 @@ function InstagramIcon({ size = 17 }: { size?: number }) {
   );
 }
 import { SOCIAL_LINKS } from "@/lib/data";
-import PathfindingBackground from "@/components/PathfindingBackground";
+import dynamic from "next/dynamic";
+
+// The background loads in its own chunk after the page, so it never delays the first paint.
+const PathfindingBackground = dynamic(() => import("@/components/PathfindingBackground"), { ssr: false });
 
 function TypingEffect({ texts }: { texts: string[] }) {
   const longest = texts.reduce((a, b) => (b.length > a.length ? b : a), "");
