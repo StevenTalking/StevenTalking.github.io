@@ -1,0 +1,250 @@
+// Graph search behind the hero background: Dijkstra and A* on a random
+// geometric graph, written as step-by-step generators so every frame of the
+// animation is a real step of the algorithm.
+
+export type Graph = {
+  x: Float32Array;
+  y: Float32Array;
+  /** adjacency: neighbor ids and edge weights (Euclidean length) */
+  nbr: number[][];
+  w: number[][];
+  /** id of each node's connected component */
+  comp: Int32Array;
+  n: number;
+};
+
+// ─── Graph construction ──────────────────────────────────────────────────────
+
+/**
+ * Mitchell's best-candidate sampling: each new point is the best of `k`
+ * random candidates, i.e. the one farthest from its nearest existing point.
+ * Gives an even, organic spread (blue noise) without a grid look.
+ */
+function bestCandidate(n: number, x0: number, y0: number, w: number, h: number, rand: () => number, k = 8) {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let i = 0; i < n; i++) {
+    let bx = 0;
+    let by = 0;
+    let bd = -1;
+    for (let c = 0; c < k; c++) {
+      const cx = x0 + rand() * w;
+      const cy = y0 + rand() * h;
+      let d = Infinity;
+      for (let j = 0; j < xs.length; j++) {
+        const dx = xs[j] - cx;
+        const dy = ys[j] - cy;
+        const dd = dx * dx + dy * dy;
+        if (dd < d) d = dd;
+      }
+      if (d > bd) {
+        bd = d;
+        bx = cx;
+        by = cy;
+      }
+    }
+    xs.push(bx);
+    ys.push(by);
+  }
+  return { xs, ys };
+}
+
+/** k-nearest-neighbor graph (made undirected) over a rectangle, weights = Euclidean distance. */
+export function buildGraph(
+  n: number,
+  rect: { x: number; y: number; w: number; h: number },
+  rand: () => number,
+  k = 4
+): Graph {
+  const { xs, ys } = bestCandidate(n, rect.x, rect.y, rect.w, rect.h, rand);
+  const nbr: number[][] = Array.from({ length: n }, () => []);
+  const wt: number[][] = Array.from({ length: n }, () => []);
+  const has = new Set<number>();
+  const link = (a: number, b: number) => {
+    const key = a < b ? a * n + b : b * n + a;
+    if (has.has(key)) return;
+    has.add(key);
+    const d = Math.hypot(xs[a] - xs[b], ys[a] - ys[b]);
+    nbr[a].push(b);
+    wt[a].push(d);
+    nbr[b].push(a);
+    wt[b].push(d);
+  };
+  for (let i = 0; i < n; i++) {
+    // partial selection of the k closest: n is a few hundred, so O(n²) once is fine
+    const best: [number, number][] = [];
+    for (let j = 0; j < n; j++) {
+      if (j === i) continue;
+      const d = (xs[i] - xs[j]) ** 2 + (ys[i] - ys[j]) ** 2;
+      if (best.length < k) {
+        best.push([d, j]);
+        best.sort((a, b) => a[0] - b[0]);
+      } else if (d < best[k - 1][0]) {
+        best[k - 1] = [d, j];
+        best.sort((a, b) => a[0] - b[0]);
+      }
+    }
+    for (const [, j] of best) link(i, j);
+  }
+  // connected components (BFS), so we only route between reachable nodes
+  const comp = new Int32Array(n).fill(-1);
+  let c = 0;
+  for (let s = 0; s < n; s++) {
+    if (comp[s] !== -1) continue;
+    const q = [s];
+    comp[s] = c;
+    while (q.length) {
+      const u = q.pop()!;
+      for (const v of nbr[u]) if (comp[v] === -1) {
+        comp[v] = c;
+        q.push(v);
+      }
+    }
+    c++;
+  }
+  return { x: Float32Array.from(xs), y: Float32Array.from(ys), nbr, w: wt, comp, n };
+}
+
+// ─── Binary min-heap keyed by priority ───────────────────────────────────────
+// Lazy deletion: a node may be pushed again with a better priority; stale
+// entries are skipped when popped. O(log n) push and pop.
+export class MinHeap {
+  private ids: number[] = [];
+  private pri: number[] = [];
+
+  get size() {
+    return this.ids.length;
+  }
+
+  push(id: number, p: number) {
+    const ids = this.ids;
+    const pri = this.pri;
+    let i = ids.length;
+    ids.push(id);
+    pri.push(p);
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (pri[parent] <= p) break;
+      ids[i] = ids[parent];
+      pri[i] = pri[parent];
+      i = parent;
+    }
+    ids[i] = id;
+    pri[i] = p;
+  }
+
+  pop(): number {
+    const ids = this.ids;
+    const pri = this.pri;
+    const top = ids[0];
+    const lastId = ids.pop()!;
+    const lastP = pri.pop()!;
+    const n = ids.length;
+    if (n > 0) {
+      let i = 0;
+      while (true) {
+        const l = 2 * i + 1;
+        if (l >= n) break;
+        const r = l + 1;
+        const c = r < n && pri[r] < pri[l] ? r : l;
+        if (pri[c] >= lastP) break;
+        ids[i] = ids[c];
+        pri[i] = pri[c];
+        i = c;
+      }
+      ids[i] = lastId;
+      pri[i] = lastP;
+    }
+    return top;
+  }
+}
+
+// ─── Search ──────────────────────────────────────────────────────────────────
+
+export type Algorithm = "dijkstra" | "astar";
+
+export type SearchState = {
+  /** cost from the source, Infinity if not reached */
+  g: Float64Array;
+  parent: Int32Array;
+  /** order in which each node was settled (-1 = not yet) */
+  settledAt: Int32Array;
+  settledCount: number;
+  frontier: number;
+  done: boolean;
+  path: number[];
+  cost: number;
+};
+
+/**
+ * Dijkstra, or A* with the straight-line distance to the target as heuristic.
+ * Edge weights are Euclidean lengths, so that heuristic never overestimates
+ * (admissible) and obeys the triangle inequality (consistent): A* returns the
+ * same optimal cost while settling fewer nodes.
+ *
+ * `step()` settles one node and returns it (or -1 once finished), so the
+ * caller can animate the search one real step at a time.
+ */
+export function createSearch(G: Graph, source: number, target: number, algo: Algorithm) {
+  const n = G.n;
+  const g = new Float64Array(n).fill(Infinity);
+  const parent = new Int32Array(n).fill(-1);
+  const settledAt = new Int32Array(n).fill(-1);
+  const tx = G.x[target];
+  const ty = G.y[target];
+  const h = (v: number) => (algo === "astar" ? Math.hypot(G.x[v] - tx, G.y[v] - ty) : 0);
+  const open = new MinHeap();
+  const state: SearchState = { g, parent, settledAt, settledCount: 0, frontier: 1, done: false, path: [], cost: Infinity };
+
+  g[source] = 0;
+  open.push(source, h(source));
+
+  const finish = () => {
+    state.done = true;
+    if (g[target] < Infinity) {
+      state.cost = g[target];
+      state.path = [];
+      for (let v = target; v !== -1; v = parent[v]) state.path.push(v);
+      state.path.reverse();
+    }
+  };
+
+  const step = (): number => {
+    if (state.done) return -1;
+    while (open.size) {
+      const u = open.pop();
+      if (settledAt[u] !== -1) continue; // stale heap entry
+      settledAt[u] = state.settledCount++;
+      if (u === target) {
+        state.frontier = open.size;
+        finish();
+        return u;
+      }
+      const nb = G.nbr[u];
+      const wt = G.w[u];
+      for (let i = 0; i < nb.length; i++) {
+        const v = nb[i];
+        if (settledAt[v] !== -1) continue;
+        const cand = g[u] + wt[i];
+        if (cand < g[v]) {
+          g[v] = cand;
+          parent[v] = u;
+          open.push(v, cand + h(v));
+        }
+      }
+      state.frontier = open.size;
+      return u;
+    }
+    finish();
+    return -1;
+  };
+
+  return { state, step };
+}
+
+/** Runs a search to completion (used for the still frame and in tests). */
+export function runToEnd(G: Graph, s: number, t: number, algo: Algorithm): SearchState {
+  const run = createSearch(G, s, t, algo);
+  while (run.step() !== -1 && !run.state.done);
+  return run.state;
+}

@@ -8,6 +8,7 @@ import About from "@/sections/About";
 import Projects from "@/sections/Projects";
 import Lab from "@/sections/Lab";
 import HashRingLab from "@/sections/HashRingLab";
+import LruLab from "@/sections/LruLab";
 import Skills from "@/sections/Skills";
 import Contact from "@/sections/Contact";
 
@@ -22,6 +23,7 @@ export default function Home() {
         <Projects />
         <Lab />
         <HashRingLab />
+        <LruLab />
         <Skills />
         <Contact />
       </main>

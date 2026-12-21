@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Mail, ChevronRight } from "lucide-react";
 
 function GithubIcon({ size = 17 }: { size?: number }) {
@@ -23,7 +23,7 @@ function InstagramIcon({ size = 17 }: { size?: number }) {
   );
 }
 import { SOCIAL_LINKS } from "@/lib/data";
-import NetworkBackground from "@/components/NetworkBackground";
+import PathfindingBackground from "@/components/PathfindingBackground";
 
 function TypingEffect({ texts }: { texts: string[] }) {
   const longest = texts.reduce((a, b) => (b.length > a.length ? b : a), "");
@@ -78,46 +78,14 @@ function TypingEffect({ texts }: { texts: string[] }) {
 }
 
 export default function Hero() {
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
-  const springX = useSpring(mouseX, { stiffness: 20, damping: 15 });
-  const springY = useSpring(mouseY, { stiffness: 20, damping: 15 });
-
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      mouseX.set((e.clientX - window.innerWidth / 2) * 0.02);
-      mouseY.set((e.clientY - window.innerHeight / 2) * 0.02);
-    };
-    window.addEventListener("mousemove", handleMouseMove);
-    return () => window.removeEventListener("mousemove", handleMouseMove);
-  }, [mouseX, mouseY]);
-
   return (
     <section id="hero" className="relative flex min-h-screen items-center overflow-hidden">
-      {/* Network particle background */}
-      <NetworkBackground />
-
-      {/* Grid pattern — subtle parallax overlay */}
-      <motion.div
-        style={{ x: springX, y: springY }}
-        className="pointer-events-none absolute inset-0 opacity-[0.04]"
-      >
-        <div
-          className="h-full w-full"
-          style={{
-            backgroundImage: `linear-gradient(rgba(34, 211, 238, 0.4) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(34, 211, 238, 0.4) 1px, transparent 1px)`,
-            backgroundSize: "60px 60px",
-          }}
-        />
-      </motion.div>
-
-      {/* Gradient fade at bottom */}
-      <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-40 bg-gradient-to-t from-[rgb(3,7,18)] to-transparent" />
+      {/* A live shortest-path search (Dijkstra, then A*) across a random graph */}
+      <PathfindingBackground />
 
       {/* Hero content — left-anchored */}
       <div className="relative mx-auto w-full max-w-6xl px-6 pb-20 pt-28 lg:px-8 lg:pt-0">
-        <div className="max-w-2xl text-center lg:text-left">
+        <div data-hero-text className="max-w-2xl text-center lg:text-left">
 
           {/* Status badge */}
           <motion.div

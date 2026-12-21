@@ -72,13 +72,21 @@ export class LRUCache<K, V> {
     return value;
   }
 
-  put(key: K, value: V) {
+  /** Inserts or refreshes a key; returns the key it evicted, if any. */
+  put(key: K, value: V): K | undefined {
+    let evicted: K | undefined;
     if (this.map.has(key)) this.map.delete(key);
     else if (this.map.size >= this.capacity) {
-      const oldest = this.map.keys().next().value as K;
-      this.map.delete(oldest);
+      evicted = this.map.keys().next().value as K;
+      this.map.delete(evicted);
     }
     this.map.set(key, value);
+    return evicted;
+  }
+
+  /** Keys from most to least recently used. O(n), for display only. */
+  keysByRecency(): K[] {
+    return [...this.map.keys()].reverse();
   }
 
   resetStats() {
