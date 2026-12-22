@@ -88,7 +88,7 @@ export default function Hero() {
 
       {/* Hero content — left-anchored */}
       {/* the empty space around the words passes clicks through to the graph */}
-      <div className="pointer-events-none relative mx-auto w-full max-w-6xl px-6 pb-20 pt-28 lg:px-8 lg:pt-0">
+      <div className="pointer-events-none relative mx-auto w-full max-w-6xl px-6 pb-14 pt-28 lg:px-8 lg:pb-20 lg:pt-0">
         <div data-hero-text className="pointer-events-auto max-w-2xl text-center lg:text-left">
 
           {/* Status badge */}
@@ -207,14 +207,16 @@ export default function Hero() {
             ))}
           </motion.div>
         </div>
+        {/* phones: the note on the live search goes here, in flow, filled in by the background */}
+        <div id="hero-caption" className="mx-auto mt-8 min-h-[5.25rem] max-w-md lg:hidden" />
       </div>
 
-      {/* Scroll indicator */}
+      {/* Scroll indicator (big screens only; on phones the hero runs past one screen) */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 2.5 }}
-        className="absolute bottom-10 left-1/2 -translate-x-1/2"
+        className="absolute bottom-10 left-1/2 hidden -translate-x-1/2 lg:block"
       >
         <a href="#about" aria-label="Scroll to about section">
           <motion.div

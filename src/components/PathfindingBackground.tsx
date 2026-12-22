@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronRight, Link2, MousePointerClick, Pause, Play, Shuffle } from "lucide-react";
 import {
   buildGraph,
@@ -891,6 +892,8 @@ export default function PathfindingBackground() {
     togglePauseRef.current = togglePause;
   });
 
+  // the slot exists only once the page is in the browser; panel is null on the server
+  const captionSlot = panel && typeof document !== "undefined" ? document.getElementById("hero-caption") : null;
   const maxScore = panel ? Math.max(1, ...Object.values(panel.scores).map((v) => v ?? 0)) : 1;
 
   return (
@@ -900,9 +903,11 @@ export default function PathfindingBackground() {
       <div ref={veilRef} className="absolute inset-0" />
       <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[rgb(3,7,18)] to-transparent" />
 
-      {/* small screens: one line saying what the background is */}
-      {panel && panel.scores.dijkstra !== undefined && panel.scores.astar !== undefined && (
-        <p className="absolute inset-x-6 bottom-24 text-center font-mono text-[10px] leading-relaxed text-slate-500 lg:hidden">
+      {/* small screens: a short note on what the background is, placed in the hero's own flow
+          (under the social links) so it can never sit on top of the buttons */}
+      {captionSlot && panel && panel.scores.dijkstra !== undefined && panel.scores.astar !== undefined &&
+        createPortal(
+        <p className="text-center font-mono text-[10px] leading-relaxed text-slate-500">
           Behind this page: a real shortest-path search over {panel.nodes} nodes with congestion. Same best route, found by
           Dijkstra in {panel.scores.dijkstra} steps, from both ends in {panel.scores.bidirectional}, by A* in{" "}
           {panel.scores.astar}.
@@ -914,8 +919,9 @@ export default function PathfindingBackground() {
           <span className="text-cyan-300/80">
             {panel.picking === "goal" ? "Now tap where the route should end." : "Tap two dots to pick your own route."}
           </span>
-        </p>
-      )}
+        </p>,
+          captionSlot
+        )}
 
       {/* what is running, with real numbers */}
       <div data-hero-panel className="pointer-events-auto absolute bottom-[8%] right-[3%] hidden w-[340px] lg:block">
