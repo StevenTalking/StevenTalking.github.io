@@ -126,6 +126,24 @@ export class MinHeap {
     return this.ids.length ? this.pri[0] : Infinity;
   }
 
+  /**
+   * The k smallest live entries, one per id, for display (step-through mode).
+   * `skip(id)` drops entries for nodes that are already settled. O(n log n).
+   */
+  smallest(k: number, skip: (id: number) => boolean): { id: number; key: number }[] {
+    const order = this.ids.map((_, i) => i).sort((a, b) => this.pri[a] - this.pri[b]);
+    const seen = new Set<number>();
+    const out: { id: number; key: number }[] = [];
+    for (const i of order) {
+      const id = this.ids[i];
+      if (skip(id) || seen.has(id)) continue;
+      seen.add(id);
+      out.push({ id, key: this.pri[i] });
+      if (out.length === k) break;
+    }
+    return out;
+  }
+
   /** Id at the top of the heap, without removing it. */
   topId(): number {
     return this.ids[0];
@@ -177,6 +195,9 @@ export class MinHeap {
 // ─── Search ──────────────────────────────────────────────────────────────────
 
 export type Algorithm = "bfs" | "dijkstra" | "bidirectional" | "astar" | "greedy";
+
+/** A queued node as step-through mode shows it; side 2 is the bidirectional search from the target. */
+export type QueueEntry = { id: number; key: number; side?: 1 | 2 };
 
 export type SearchState = {
   /** cost from the source, Infinity if not reached */
@@ -271,7 +292,10 @@ export function createSearch(G: Graph, source: number, target: number, algo: Alg
     return -1;
   };
 
-  return { state, step };
+  /** The next k nodes this search would settle, in order, with their keys. */
+  const queue = (k: number): QueueEntry[] => open.smallest(k, (v) => settledAt[v] !== -1);
+
+  return { state, step, queue };
 }
 
 /** Runs a search to completion (used for the still frame and in tests). */
@@ -379,5 +403,16 @@ export function createBidirectional(G: Graph, source: number, target: number) {
     return -1;
   };
 
-  return { state, step };
+  /** Both queues merged by key; the search always advances the side with the smaller top. */
+  const queue = (k: number): QueueEntry[] =>
+    [
+      ...openF.smallest(k, (v) => doneF[v] === 1).map((e) => ({ ...e, side: 1 as const })),
+      ...openB.smallest(k, (v) => doneB[v] === 1).map((e) => ({ ...e, side: 2 as const })),
+    ]
+      .sort((a, b) => a.key - b.key)
+      .slice(0, k);
+  /** Best complete route found so far (μ); the search stops once both queue tops add up to it. */
+  const best = () => mu;
+
+  return { state, step, queue, best };
 }

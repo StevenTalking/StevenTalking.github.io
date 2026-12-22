@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Code2, Copy, CornerDownLeft, ExternalLink, Hash, Mail, Pause, Search, Shuffle } from "lucide-react";
+import { ArrowRight, Code2, Copy, CornerDownLeft, ExternalLink, Footprints, Hash, Mail, Pause, Search, Shuffle } from "lucide-react";
 import { SOCIAL_LINKS } from "@/lib/data";
 
 type Item = {
@@ -103,6 +103,17 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
         run: () => {
           scrollTo("hero");
           window.dispatchEvent(new Event("hero-new-route"));
+        },
+      },
+      {
+        group: "Background",
+        label: "Step through the search",
+        hint: "→ steps",
+        keywords: "pause priority queue walk through dijkstra",
+        icon: <Footprints size={15} />,
+        run: () => {
+          scrollTo("hero");
+          window.dispatchEvent(new Event("hero-step"));
         },
       },
       {

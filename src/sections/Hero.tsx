@@ -83,12 +83,13 @@ function TypingEffect({ texts }: { texts: string[] }) {
 export default function Hero() {
   return (
     <section id="hero" className="relative flex min-h-screen items-center overflow-hidden">
-      {/* A live shortest-path search (Dijkstra, then A*) across a random graph */}
+      {/* A live shortest-path search across a random graph: five algorithms, pick your own route, step through it */}
       <PathfindingBackground />
 
       {/* Hero content — left-anchored */}
-      <div className="relative mx-auto w-full max-w-6xl px-6 pb-20 pt-28 lg:px-8 lg:pt-0">
-        <div data-hero-text className="max-w-2xl text-center lg:text-left">
+      {/* the empty space around the words passes clicks through to the graph */}
+      <div className="pointer-events-none relative mx-auto w-full max-w-6xl px-6 pb-20 pt-28 lg:px-8 lg:pt-0">
+        <div data-hero-text className="pointer-events-auto max-w-2xl text-center lg:text-left">
 
           {/* Status badge */}
           <motion.div

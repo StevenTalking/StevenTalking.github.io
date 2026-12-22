@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play, Shuffle } from "lucide-react";
+import { ChevronRight, MousePointerClick, Pause, Play, Shuffle } from "lucide-react";
 import {
   buildGraph,
   createBidirectional,
   createSearch,
   runToEnd,
   type Algorithm,
+  type QueueEntry,
   type Graph,
   type SearchState,
 } from "@/lib/pathfinding";
@@ -55,7 +56,23 @@ type Panel = {
   /** extra cost over the best route, as a fraction (0 = optimal) */
   extra: Partial<Record<Algorithm, number>>;
   running: boolean;
+  /** step-through mode: the next nodes in the priority queue, and the node just settled */
+  queue: QueueEntry[];
+  last: { id: number; key: number } | null;
+  /** bidirectional only: best complete route found so far */
+  mu: number;
+  /** pick-your-own-route: what the next click sets */
+  picking: "start" | "goal" | null;
 };
+// what the priority-queue key means for each search
+const KEY_LABEL: Record<Algorithm, string> = {
+  bfs: "hops from start",
+  dijkstra: "cost from start",
+  bidirectional: "cost from its end",
+  astar: "cost + straight line to goal",
+  greedy: "straight line to goal",
+};
+const QUEUE_SIZE = 6;
 const ALGO_SHORT: Record<Algorithm, string> = {
   bfs: "BFS",
   dijkstra: "Dijkstra",
@@ -109,7 +126,7 @@ function makeSprite(rgb: string, size = 64) {
 export default function PathfindingBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
-  const control = useRef({ paused: false, newRoute: () => {} });
+  const control = useRef({ paused: false, newRoute: () => {}, step: () => {} });
   const togglePauseRef = useRef(() => {});
   const [panel, setPanel] = useState<Panel | null>(null);
   const [paused, setPaused] = useState(false);
@@ -142,7 +159,11 @@ export default function PathfindingBackground() {
     let target = 0;
     let algoIndex = 0;
     let algo: Algorithm = "dijkstra";
-    let run: { state: SearchState; step: () => number };
+    let run: { state: SearchState; step: () => number; queue: (k: number) => QueueEntry[]; best?: () => number };
+    let lastSettled: { id: number; key: number } | null = null;
+    let picking: "start" | "goal" | null = null;
+    let pickStart = -1;
+    let hover = -1;
     let st: SearchState;
     let scale = 1;
     let phase: Phase = "search";
@@ -365,6 +386,7 @@ export default function PathfindingBackground() {
       algo = ORDER[i];
       run = algo === "bidirectional" ? createBidirectional(G, source, target) : createSearch(G, source, target, algo);
       st = run.state;
+      lastSettled = null;
       tctx.clearRect(0, 0, W, H);
       phase = "search";
       phaseStart = now;
@@ -372,6 +394,8 @@ export default function PathfindingBackground() {
     }
 
     function newRoute(now: number) {
+      picking = null;
+      pickStart = -1;
       pickPair();
       scores = {};
       extra = {};
@@ -474,8 +498,50 @@ export default function PathfindingBackground() {
         ctx!.drawImage(glowAmber, cx - 18, cy - 18, 36, 36);
         ctx!.globalCompositeOperation = "source-over";
       }
-      drawMarker(source, "start", now, false);
-      drawMarker(target, "goal", now, phase === "search");
+      if (picking === "goal" && pickStart !== -1) {
+        // a new start is chosen; it pulses until the goal is picked
+        drawMarker(pickStart, "start", now, true);
+      } else {
+        drawMarker(source, "start", now, false);
+        drawMarker(target, "goal", now, phase === "search");
+      }
+      if (control.current.paused && phase === "search") drawQueue();
+      if (hover !== -1 && !staticMode) {
+        ctx!.strokeStyle = picking === "goal" ? "rgba(251,191,36,0.9)" : "rgba(103,232,249,0.9)";
+        ctx!.lineWidth = 1.2;
+        ctx!.setLineDash([2, 3]);
+        ctx!.beginPath();
+        ctx!.arc(G.x[hover], G.y[hover], 9, 0, Math.PI * 2);
+        ctx!.stroke();
+        ctx!.setLineDash([]);
+      }
+    }
+
+    // Step-through mode: number the next few queued nodes on the graph, to match the panel.
+    function drawQueue() {
+      const q = run.queue(QUEUE_SIZE);
+      ctx!.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx!.textAlign = "center";
+      ctx!.textBaseline = "middle";
+      for (let i = q.length - 1; i >= 0; i--) {
+        const { id, side } = q[i];
+        const x = G.x[id];
+        const y = G.y[id];
+        const first = i === 0;
+        ctx!.fillStyle = first ? "#fbbf24" : side === 2 ? "rgba(167,139,250,0.9)" : "rgba(34,211,238,0.85)";
+        ctx!.beginPath();
+        ctx!.arc(x, y, first ? 8 : 6.5, 0, Math.PI * 2);
+        ctx!.fill();
+        ctx!.fillStyle = "#030712";
+        ctx!.fillText(String(i + 1), x, y + 0.5);
+      }
+      if (lastSettled) {
+        ctx!.strokeStyle = "rgba(255,255,255,0.8)";
+        ctx!.lineWidth = 1.5;
+        ctx!.beginPath();
+        ctx!.arc(G.x[lastSettled.id], G.y[lastSettled.id], 10, 0, Math.PI * 2);
+        ctx!.stroke();
+      }
     }
 
     function pushPanel(now: number, force = false) {
@@ -491,8 +557,38 @@ export default function PathfindingBackground() {
         scores: { ...scores },
         extra: { ...extra },
         running: phase === "search",
+        queue: control.current.paused && phase === "search" ? run.queue(QUEUE_SIZE) : [],
+        last: lastSettled,
+        mu: run.best ? run.best() : Infinity,
+        picking,
       });
     }
+
+    function finishRun(now: number) {
+      scores[algo] = st.settledCount;
+      extra[algo] = optCost > 0 && Number.isFinite(st.cost) ? Math.max(0, st.cost / optCost - 1) : 0;
+      phase = "path";
+      phaseStart = now;
+    }
+
+    // One step of step-through mode: settle the next node, or move on to the next search.
+    function stepOnce() {
+      if (!ready || staticMode) return;
+      const now = performance.now();
+      if (phase === "search") {
+        const q = run.queue(1)[0];
+        const u = run.step();
+        if (u !== -1) {
+          drawSettled(u);
+          lastSettled = { id: u, key: q && q.id === u ? q.key : NaN };
+        }
+        if (st.done) finishRun(now);
+      } else if (algoIndex < ORDER.length - 1) startRun(algoIndex + 1, now);
+      else newRoute(now);
+      compose(now, 1, phase === "search" ? 0 : 1, -1);
+      pushPanel(now, true);
+    }
+    control.current.step = stepOnce;
 
     function tick(now: number) {
       if (!running) return;
@@ -502,6 +598,7 @@ export default function PathfindingBackground() {
       last = now;
       if (control.current.paused) {
         compose(now, 1, phase === "search" ? 0 : 1, -1);
+        pushPanel(now);
         return;
       }
       const t = now - phaseStart;
@@ -512,12 +609,8 @@ export default function PathfindingBackground() {
           const u = run.step();
           if (u !== -1) drawSettled(u);
         }
-        if (st.done) {
-          scores[algo] = st.settledCount;
-          extra[algo] = optCost > 0 && Number.isFinite(st.cost) ? Math.max(0, st.cost / optCost - 1) : 0;
-          phase = "path";
-          phaseStart = now;
-        }
+        lastSettled = null;
+        if (st.done) finishRun(now);
         compose(now, 1, 0, -1);
       } else if (phase === "path") {
         compose(now, 1, Math.min(t / PATH_MS, 1), -1);
@@ -598,6 +691,8 @@ export default function PathfindingBackground() {
       if (!ready) return;
       const now = performance.now();
       if (staticMode) {
+        picking = null;
+        pickStart = -1;
         pickPair();
         drawStill(now);
       } else {
@@ -605,6 +700,84 @@ export default function PathfindingBackground() {
         pushPanel(now, true);
       }
     };
+
+    // Pick your own route: click (or tap) the graph for a start, then a goal.
+    // A click snaps to the nearest node; empty space far from any node is ignored.
+    const nearest = (cx: number, cy: number, maxD: number) => {
+      let best = -1;
+      let bd = maxD * maxD;
+      for (let v = 0; v < G.n; v++) {
+        const d = (G.x[v] - cx) ** 2 + (G.y[v] - cy) ** 2;
+        if (d < bd) {
+          bd = d;
+          best = v;
+        }
+      }
+      return best;
+    };
+    const toLocal = (e: MouseEvent) => {
+      const r = canvas.getBoundingClientRect();
+      return [e.clientX - r.left, e.clientY - r.top] as const;
+    };
+    const onClick = (e: MouseEvent) => {
+      if (!ready) return;
+      const [x, y] = toLocal(e);
+      const v = nearest(x, y, isPhone() ? 36 : 28);
+      if (v === -1) return;
+      const now = performance.now();
+      if (picking !== "goal") {
+        picking = "goal";
+        pickStart = v;
+      } else {
+        if (v === pickStart || G.comp[v] !== G.comp[pickStart]) return;
+        picking = null;
+        source = pickStart;
+        target = v;
+        pickStart = -1;
+        scale = Math.hypot(G.x[source] - G.x[target], G.y[source] - G.y[target]) * 1.6;
+        const opt = runToEnd(G, source, target, "dijkstra");
+        optPath = opt.path;
+        optCost = opt.cost;
+        scores = {};
+        extra = {};
+        if (staticMode) {
+          drawStill(now);
+          return;
+        }
+        startRun(0, now);
+      }
+      if (staticMode) {
+        // phones draw one frame: show the chosen start until the goal is tapped
+        compose(now, 1, 1, -1);
+      }
+      pushPanel(now, true);
+    };
+    const onMove = (e: MouseEvent) => {
+      if (!ready || staticMode) return;
+      const [x, y] = toLocal(e);
+      hover = nearest(x, y, 28);
+      canvas.style.cursor = hover !== -1 ? "pointer" : "";
+    };
+    const onLeave = () => {
+      hover = -1;
+    };
+    canvas.addEventListener("click", onClick);
+    canvas.addEventListener("mousemove", onMove);
+    canvas.addEventListener("mouseleave", onLeave);
+    // when paused, the right arrow key steps the search
+    const onKey = (e: KeyboardEvent) => {
+      if (!control.current.paused || e.key !== "ArrowRight") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      e.preventDefault();
+      stepOnce();
+    };
+    window.addEventListener("keydown", onKey);
+    const onStep = () => {
+      if (!control.current.paused) togglePauseRef.current();
+      stepOnce();
+    };
+    window.addEventListener("hero-step", onStep);
 
     // the command menu can drive the background too
     const onNewRoute = () => control.current.newRoute();
@@ -659,6 +832,11 @@ export default function PathfindingBackground() {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("hero-new-route", onNewRoute);
       window.removeEventListener("hero-toggle-pause", onTogglePause);
+      window.removeEventListener("hero-step", onStep);
+      window.removeEventListener("keydown", onKey);
+      canvas.removeEventListener("click", onClick);
+      canvas.removeEventListener("mousemove", onMove);
+      canvas.removeEventListener("mouseleave", onLeave);
       window.removeEventListener("load", onLoad);
       window.clearTimeout(resizeTimer);
       if (hasIdle) window.cancelIdleCallback(kickoff);
@@ -678,7 +856,7 @@ export default function PathfindingBackground() {
 
   return (
     <div className="pointer-events-none absolute inset-0">
-      <canvas ref={canvasRef} className="absolute inset-0" aria-hidden="true" />
+      <canvas ref={canvasRef} className="pointer-events-auto absolute inset-0" aria-hidden="true" />
       {/* shade pooled behind the words; positioned from the text's real size */}
       <div ref={veilRef} className="absolute inset-0" />
       <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[rgb(3,7,18)] to-transparent" />
@@ -693,7 +871,10 @@ export default function PathfindingBackground() {
             <>
               {" "}Greedy search takes {panel.scores.greedy} but pays {Math.round(100 * (panel.extra.greedy ?? 0))}% more.
             </>
-          )}
+          )}{" "}
+          <span className="text-cyan-300/80">
+            {panel.picking === "goal" ? "Now tap where the route should end." : "Tap two dots to pick your own route."}
+          </span>
         </p>
       )}
 
@@ -712,15 +893,26 @@ export default function PathfindingBackground() {
                   )}
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-300" />
                 </span>
-                {animated ? (paused ? "Paused" : "Live") : "Result"} · shortest path
+                {animated ? (paused ? "Step mode" : "Live · shortest path") : "Result · shortest path"}
               </div>
               <div className="flex gap-1">
+                {animated && paused && (
+                  <button
+                    type="button"
+                    onClick={() => control.current.step()}
+                    className="flex items-center gap-1 rounded-md border border-amber-300/30 px-2 py-1 text-[10px] uppercase tracking-widest text-amber-200 transition-colors hover:bg-amber-300/10"
+                    aria-label="Step: settle the next node"
+                    aria-keyshortcuts="ArrowRight"
+                  >
+                    Step <ChevronRight size={12} />
+                  </button>
+                )}
                 {animated && (
                   <button
                     type="button"
                     onClick={togglePause}
                     className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white"
-                    aria-label={paused ? "Resume the background search" : "Pause the background search"}
+                    aria-label={paused ? "Resume the background search" : "Pause and step through the search"}
                   >
                     {paused ? <Play size={13} /> : <Pause size={13} />}
                   </button>
@@ -738,6 +930,48 @@ export default function PathfindingBackground() {
 
             <div className="mt-3 text-[15px] font-semibold text-white">{ALGO_LABEL[panel.algo]}</div>
             <div className="mt-0.5 font-sans text-[12px] leading-snug text-slate-400">{ALGO_LINE[panel.algo]}</div>
+
+            {/* step-through mode: the priority queue, numbered to match the graph */}
+            {paused && panel.running && (
+              <div className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.02] p-2.5">
+                <div className="flex items-baseline justify-between text-[10px] uppercase tracking-widest text-slate-500">
+                  <span>Priority queue</span>
+                  <span className="normal-case tracking-normal">key = {KEY_LABEL[panel.algo]}</span>
+                </div>
+                <ol className="mt-1.5 space-y-0.5 text-[11px] tabular-nums">
+                  {panel.queue.map((q, i) => (
+                    <li key={`${q.side ?? 1}-${q.id}`} className="flex items-center gap-2">
+                      <span
+                        className={`flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-[#030712] ${
+                          i === 0 ? "bg-amber-300" : q.side === 2 ? "bg-violet-400" : "bg-cyan-400"
+                        }`}
+                      >
+                        {i + 1}
+                      </span>
+                      <span className={i === 0 ? "text-white" : "text-slate-400"}>
+                        node {q.id}
+                        {panel.algo === "bidirectional" && (
+                          <span className="text-slate-600"> · {q.side === 2 ? "from goal" : "from start"}</span>
+                        )}
+                      </span>
+                      <span className={`ml-auto ${i === 0 ? "text-amber-200" : "text-slate-500"}`}>
+                        {panel.algo === "bfs" ? q.key : Math.round(q.key)}
+                      </span>
+                    </li>
+                  ))}
+                  {panel.queue.length === 0 && <li className="text-slate-500">Empty: the search is finishing.</li>}
+                </ol>
+                <div className="mt-2 font-sans text-[11px] leading-snug text-slate-500">
+                  {panel.last
+                    ? `Settled node ${panel.last.id}${Number.isFinite(panel.last.key) ? ` at key ${panel.algo === "bfs" ? panel.last.key : Math.round(panel.last.key)}` : ""}. `
+                    : ""}
+                  {panel.algo === "bidirectional" && Number.isFinite(panel.mu)
+                    ? `Best meeting so far: ${Math.round(panel.mu)}. It stops when the two queue tops add up to that. `
+                    : ""}
+                  Step (or →) settles node 1 and adds its neighbours.
+                </div>
+              </div>
+            )}
 
             <div className="mt-3 grid grid-cols-3 gap-2 text-[10px] uppercase tracking-widest text-slate-500">
               <div>
@@ -798,6 +1032,16 @@ export default function PathfindingBackground() {
               <div className="pt-1 font-sans text-[11px] leading-snug text-slate-500">
                 Bars are nodes settled; the right column is route cost against the best. Warm haze is congestion: edges there
                 cost up to 3× their length.
+              </div>
+              <div
+                className={`flex items-center gap-1.5 pt-1 font-sans text-[11px] leading-snug ${
+                  panel.picking ? "text-amber-200" : "text-cyan-300/80"
+                }`}
+              >
+                <MousePointerClick size={12} className="shrink-0" />
+                {panel.picking === "goal"
+                  ? "Now click where the route should end."
+                  : "Click the graph to pick your own start and goal."}
               </div>
             </div>
           </div>
