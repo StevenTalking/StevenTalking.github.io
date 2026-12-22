@@ -44,5 +44,30 @@ export const SNIPPETS: Record<string, { code: string; from: number; to: number }
     "code": "/** The naive alternative: hash mod N. Changing N reshuffles almost everything. */\nexport function moduloOwner(nodes: string[], hash: number): string {\n  return nodes[hash % nodes.length];\n}",
     "from": 258,
     "to": 261
+  },
+  "pickRandom": {
+    "code": "/** Uniformly random server. O(1), no shared state, blind to load. */\nexport function pickRandom(load: number[], rand: () => number): number {\n  return Math.floor(rand() * load.length);\n}",
+    "from": 267,
+    "to": 270
+  },
+  "makeRoundRobin": {
+    "code": "/** Servers in turn. O(1) with one shared counter; still blind to load. */\nexport function makeRoundRobin() {\n  let next = 0;\n  return (load: number[]): number => {\n    const i = next % load.length;\n    next = i + 1;\n    return i;\n  };\n}",
+    "from": 272,
+    "to": 280
+  },
+  "pickLeastConnections": {
+    "code": "/** Fewest requests in flight. O(N) per pick, and it needs every server's current load. */\nexport function pickLeastConnections(load: number[]): number {\n  let best = 0;\n  for (let i = 1; i < load.length; i++) if (load[i] < load[best]) best = i;\n  return best;\n}",
+    "from": 282,
+    "to": 287
+  },
+  "pickTwoChoices": {
+    "code": "/**\n * Power of two choices: sample two different servers at random and take the\n * less loaded one. O(1) and it only looks at two servers, yet the busiest\n * server's excess load falls from Θ(log n / log log n) to Θ(log log n).\n */\nexport function pickTwoChoices(load: number[], rand: () => number): number {\n  const a = Math.floor(rand() * load.length);\n  let b = Math.floor(rand() * (load.length - 1));\n  if (b >= a) b++; // a second, different server\n  return load[b] < load[a] ? b : a;\n}",
+    "from": 289,
+    "to": 299
+  },
+  "ServerPool": {
+    "code": "/**\n * A pool of FIFO servers. Server i completes `speeds[i]` units of work per\n * second; `advance` runs the clock forward and returns the latency (finish\n * minus arrival) of every request that completed.\n */\nexport class ServerPool {\n  private queues: Job[][];\n  private heads: number[];\n\n  constructor(readonly speeds: number[]) {\n    this.queues = speeds.map(() => []);\n    this.heads = speeds.map(() => 0);\n  }\n\n  inFlight(): number[] {\n    return this.queues.map((q, i) => q.length - this.heads[i]);\n  }\n\n  enqueue(server: number, job: Job) {\n    this.queues[server].push({ ...job });\n  }\n\n  advance(from: number, to: number): number[] {\n    const done: number[] = [];\n    this.queues.forEach((q, i) => {\n      let t = from;\n      while (this.heads[i] < q.length && t < to) {\n        const job = q[this.heads[i]];\n        const start = Math.max(t, job.arrival);\n        if (start >= to) break;\n        const finish = start + job.work / this.speeds[i];\n        if (finish > to) {\n          job.work -= (to - start) * this.speeds[i]; // partly served\n          break;\n        }\n        done.push(finish - job.arrival);\n        this.heads[i]++;\n        t = finish;\n      }\n      if (this.heads[i] > 256 && this.heads[i] * 2 > q.length) {\n        this.queues[i] = q.slice(this.heads[i]);\n        this.heads[i] = 0;\n      }\n    });\n    return done;\n  }\n}",
+    "from": 303,
+    "to": 349
   }
 };

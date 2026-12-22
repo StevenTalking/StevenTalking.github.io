@@ -30,6 +30,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # a failing algorithm test stops the deploy
+      - name: Test
+        run: npm test
+
       - name: Build
         run: npm run build
 

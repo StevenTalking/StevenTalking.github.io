@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Code2, Copy, CornerDownLeft, ExternalLink, Footprints, Hash, Mail, Pause, Search, Shuffle } from "lucide-react";
+import { ArrowRight, BookOpen, Code2, Copy, CornerDownLeft, ExternalLink, Footprints, Hash, Link2, Mail, Pause, Search, Shuffle } from "lucide-react";
 import { SOCIAL_LINKS } from "@/lib/data";
 
 type Item = {
@@ -85,6 +85,7 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
       go("Rate limiter lab", "lab", "token bucket window demo"),
       go("Consistent hashing lab", "hashing", "ring vnodes demo"),
       go("LRU cache lab", "lru", "eviction zipf demo"),
+      go("Load balancer lab", "balancer", "round robin least connections two choices p99 demo"),
       go("Skills", "skills", "tools stack"),
       go("Contact", "contact", "email hire"),
       code("Fixed window counter", "rate-limiters", 0, "rate limiter"),
@@ -95,6 +96,10 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
       code("Hash mod N", "hashing", 2, "modulo"),
       code("LRU cache", "lru", 0, "map eviction"),
       code("Zipf traffic sampler", "lru", 1, "skew distribution"),
+      code("Random and round-robin balancing", "balancer", 0, "load balancer"),
+      code("Least connections", "balancer", 1, "load balancer"),
+      code("Power of two choices", "balancer", 2, "load balancer p2c"),
+      code("Server pool simulation", "balancer", 3, "queue latency"),
       {
         group: "Background",
         label: "Pick a new route",
@@ -118,11 +123,29 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
       },
       {
         group: "Background",
+        label: "Copy a link to the current route",
+        keywords: "share url shortest path",
+        icon: <Link2 size={15} />,
+        run: () => window.dispatchEvent(new Event("hero-copy-link")),
+      },
+      {
+        group: "Background",
         label: "Pause or resume the search",
         keywords: "shortest path animation stop",
         icon: <Pause size={15} />,
         run: () => window.dispatchEvent(new Event("hero-toggle-pause")),
       },
+      {
+        group: "Links",
+        label: "How the hero works",
+        hint: "write-up",
+        keywords: "article explain a* admissible bidirectional",
+        icon: <BookOpen size={15} />,
+        run: () => {
+          window.location.href = "/how-it-works/";
+        },
+      },
+      link("Test results on GitHub", `${REPO}/actions/workflows/tests.yml`, <ExternalLink size={15} />, "ci tests passing"),
       link("Shortest-path code on GitHub", `${REPO}/blob/main/src/lib/pathfinding.ts`, <ExternalLink size={15} />, "dijkstra a* bidirectional source"),
       link("This site's source on GitHub", REPO, <ExternalLink size={15} />, "repo code"),
       link("GitHub profile", SOCIAL_LINKS.github, <ExternalLink size={15} />),

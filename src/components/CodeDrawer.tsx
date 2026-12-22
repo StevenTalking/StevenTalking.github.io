@@ -13,7 +13,7 @@ const CodePanel = dynamic(() => import("@/components/CodePanel"), {
 });
 
 /** "Show the code" drawer: the real implementation behind a demo, copied from the source at build time. */
-export default function CodeDrawer({ tabs, id }: { tabs: CodeTab[]; id: string }) {
+export default function CodeDrawer({ tabs, id, children }: { tabs: CodeTab[]; id: string; children?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState(0);
   const panelId = useId();
@@ -32,6 +32,7 @@ export default function CodeDrawer({ tabs, id }: { tabs: CodeTab[]; id: string }
 
   return (
     <div id={`code-${id}`} className="mt-6 scroll-mt-28">
+      <div className="flex flex-wrap gap-2">
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -42,6 +43,8 @@ export default function CodeDrawer({ tabs, id }: { tabs: CodeTab[]; id: string }
         <Code2 size={14} />
         {open ? "Hide the code" : "Show the code"}
       </button>
+      {children}
+      </div>
       {open && <CodePanel tabs={tabs} tab={tab} setTab={setTab} panelId={panelId} />}
     </div>
   );

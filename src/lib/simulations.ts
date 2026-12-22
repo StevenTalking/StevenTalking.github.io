@@ -259,3 +259,91 @@ export function ringOwner(points: RingPoint[], hash: number): string {
 export function moduloOwner(nodes: string[], hash: number): string {
   return nodes[hash % nodes.length];
 }
+
+// ─── Load balancing ──────────────────────────────────────────────────────────
+// Four ways to pick a server for the next request. `load[i]` is how many
+// requests server i has in flight (queued or being served).
+
+/** Uniformly random server. O(1), no shared state, blind to load. */
+export function pickRandom(load: number[], rand: () => number): number {
+  return Math.floor(rand() * load.length);
+}
+
+/** Servers in turn. O(1) with one shared counter; still blind to load. */
+export function makeRoundRobin() {
+  let next = 0;
+  return (load: number[]): number => {
+    const i = next % load.length;
+    next = i + 1;
+    return i;
+  };
+}
+
+/** Fewest requests in flight. O(N) per pick, and it needs every server's current load. */
+export function pickLeastConnections(load: number[]): number {
+  let best = 0;
+  for (let i = 1; i < load.length; i++) if (load[i] < load[best]) best = i;
+  return best;
+}
+
+/**
+ * Power of two choices: sample two different servers at random and take the
+ * less loaded one. O(1) and it only looks at two servers, yet the busiest
+ * server's excess load falls from Θ(log n / log log n) to Θ(log log n).
+ */
+export function pickTwoChoices(load: number[], rand: () => number): number {
+  const a = Math.floor(rand() * load.length);
+  let b = Math.floor(rand() * (load.length - 1));
+  if (b >= a) b++; // a second, different server
+  return load[b] < load[a] ? b : a;
+}
+
+type Job = { arrival: number; work: number };
+
+/**
+ * A pool of FIFO servers. Server i completes `speeds[i]` units of work per
+ * second; `advance` runs the clock forward and returns the latency (finish
+ * minus arrival) of every request that completed.
+ */
+export class ServerPool {
+  private queues: Job[][];
+  private heads: number[];
+
+  constructor(readonly speeds: number[]) {
+    this.queues = speeds.map(() => []);
+    this.heads = speeds.map(() => 0);
+  }
+
+  inFlight(): number[] {
+    return this.queues.map((q, i) => q.length - this.heads[i]);
+  }
+
+  enqueue(server: number, job: Job) {
+    this.queues[server].push({ ...job });
+  }
+
+  advance(from: number, to: number): number[] {
+    const done: number[] = [];
+    this.queues.forEach((q, i) => {
+      let t = from;
+      while (this.heads[i] < q.length && t < to) {
+        const job = q[this.heads[i]];
+        const start = Math.max(t, job.arrival);
+        if (start >= to) break;
+        const finish = start + job.work / this.speeds[i];
+        if (finish > to) {
+          job.work -= (to - start) * this.speeds[i]; // partly served
+          break;
+        }
+        done.push(finish - job.arrival);
+        this.heads[i]++;
+        t = finish;
+      }
+      if (this.heads[i] > 256 && this.heads[i] * 2 > q.length) {
+        this.queues[i] = q.slice(this.heads[i]);
+        this.heads[i] = 0;
+      }
+    });
+    return done;
+  }
+}

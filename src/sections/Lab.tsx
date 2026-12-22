@@ -5,6 +5,8 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Pause, Play, Zap } from "lucide-react";
 import SectionHeading from "@/components/SectionHeading";
 import CodeDrawer from "@/components/CodeDrawer";
+import ShareLink from "@/components/ShareLink";
+import { useUrlNumber } from "@/hooks/useUrlParam";
 import { FixedWindow, SlidingWindowLog, TokenBucket } from "@/lib/simulations";
 
 // Every limiter gets the same request stream and the same budget:
@@ -90,7 +92,10 @@ export default function Lab() {
   const nextArrival = useRef(0);
   const rateRef = useRef(4);
 
-  const [rate, setRate] = useState(4);
+  // the traffic level can come from a shared link (?rate=12)
+  const urlRate = useUrlNumber("rate", 0, 20);
+  const [rateChoice, setRate] = useState<number | null>(null);
+  const rate = rateChoice ?? (urlRate === null ? 4 : Math.round(urlRate));
   // Paused by default for visitors who ask for less motion; the button overrides.
   const reduceMotion = useReducedMotion();
   const [playChoice, setPlayChoice] = useState<boolean | null>(null);
@@ -346,7 +351,9 @@ export default function Lab() {
         </motion.div>
 
         {/* write-up */}
-        <CodeDrawer id="rate-limiters" tabs={[{ label: "Fixed window", names: ["FixedWindow"] }, { label: "Sliding window log", names: ["SlidingWindowLog"] }, { label: "Token bucket", names: ["TokenBucket"] }]} />
+        <CodeDrawer id="rate-limiters" tabs={[{ label: "Fixed window", names: ["FixedWindow"] }, { label: "Sliding window log", names: ["SlidingWindowLog"] }, { label: "Token bucket", names: ["TokenBucket"] }]}>
+          <ShareLink section="lab" params={{ rate }} />
+        </CodeDrawer>
 
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {WRITEUPS.map((w) => (

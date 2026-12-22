@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, MousePointerClick, Pause, Play, Shuffle } from "lucide-react";
+import { Check, ChevronRight, Link2, MousePointerClick, Pause, Play, Shuffle } from "lucide-react";
 import {
   buildGraph,
   createBidirectional,
@@ -126,7 +126,8 @@ function makeSprite(rgb: string, size = 64) {
 export default function PathfindingBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
-  const control = useRef({ paused: false, newRoute: () => {}, step: () => {} });
+  const control = useRef({ paused: false, newRoute: () => {}, step: () => {}, routeLink: (): string => "" });
+  const [copied, setCopied] = useState(false);
   const togglePauseRef = useRef(() => {});
   const [panel, setPanel] = useState<Panel | null>(null);
   const [paused, setPaused] = useState(false);
@@ -715,6 +716,22 @@ export default function PathfindingBackground() {
       }
       return best;
     };
+    // run all five searches on a chosen route (a click pair or a shared link)
+    function setRoute(s0: number, t0: number, now: number) {
+      picking = null;
+      pickStart = -1;
+      source = s0;
+      target = t0;
+      scale = Math.hypot(G.x[source] - G.x[target], G.y[source] - G.y[target]) * 1.6;
+      const opt = runToEnd(G, source, target, "dijkstra");
+      optPath = opt.path;
+      optCost = opt.cost;
+      scores = {};
+      extra = {};
+      if (staticMode) drawStill(now);
+      else startRun(0, now);
+      pushPanel(now, true);
+    }
     const toLocal = (e: MouseEvent) => {
       const r = canvas.getBoundingClientRect();
       return [e.clientX - r.left, e.clientY - r.top] as const;
@@ -730,21 +747,8 @@ export default function PathfindingBackground() {
         pickStart = v;
       } else {
         if (v === pickStart || G.comp[v] !== G.comp[pickStart]) return;
-        picking = null;
-        source = pickStart;
-        target = v;
-        pickStart = -1;
-        scale = Math.hypot(G.x[source] - G.x[target], G.y[source] - G.y[target]) * 1.6;
-        const opt = runToEnd(G, source, target, "dijkstra");
-        optPath = opt.path;
-        optCost = opt.cost;
-        scores = {};
-        extra = {};
-        if (staticMode) {
-          drawStill(now);
-          return;
-        }
-        startRun(0, now);
+        setRoute(pickStart, v, now);
+        return;
       }
       if (staticMode) {
         // phones draw one frame: show the chosen start until the goal is tapped
@@ -778,6 +782,39 @@ export default function PathfindingBackground() {
       stepOnce();
     };
     window.addEventListener("hero-step", onStep);
+    const onCopyLink = () => {
+      const url = control.current.routeLink();
+      if (url) navigator.clipboard?.writeText(url).catch(() => window.history.replaceState(null, "", url));
+    };
+    window.addEventListener("hero-copy-link", onCopyLink);
+
+    // Shareable links: ?from=x,y&to=x,y as fractions of the hero, so a route
+    // survives a different screen size (it snaps to the nearest dot there).
+    control.current.routeLink = () => {
+      const f = (v: number) => `${(G.x[v] / W).toFixed(3)},${(G.y[v] / H).toFixed(3)}`;
+      const q = new URLSearchParams({ from: f(source), to: f(target) });
+      if (control.current.paused) q.set("step", "1");
+      return `${window.location.origin}${window.location.pathname}?${q.toString()}`;
+    };
+    const applyUrlRoute = () => {
+      const q = new URLSearchParams(window.location.search);
+      const parse = (v: string | null) => {
+        const m = v?.match(/^(0(?:\.\d+)?|1(?:\.0+)?),(0(?:\.\d+)?|1(?:\.0+)?)$/);
+        return m ? [Number(m[1]) * W, Number(m[2]) * H] : null;
+      };
+      const wantStep = q.get("step") === "1" && !staticMode;
+      const a = parse(q.get("from"));
+      const b = parse(q.get("to"));
+      if (!a || !b) {
+        if (wantStep && !control.current.paused) togglePauseRef.current();
+        return;
+      }
+      const s0 = nearest(a[0], a[1], Infinity);
+      const t0 = nearest(b[0], b[1], Infinity);
+      if (s0 === -1 || t0 === -1 || s0 === t0 || G.comp[s0] !== G.comp[t0]) return;
+      setRoute(s0, t0, performance.now());
+      if (wantStep && !control.current.paused) togglePauseRef.current();
+    };
 
     // the command menu can drive the background too
     const onNewRoute = () => control.current.newRoute();
@@ -816,6 +853,7 @@ export default function PathfindingBackground() {
       kickoff = later(() => {
         setup(true);
         ready = true;
+        applyUrlRoute();
         start();
       });
     };
@@ -833,6 +871,7 @@ export default function PathfindingBackground() {
       window.removeEventListener("hero-new-route", onNewRoute);
       window.removeEventListener("hero-toggle-pause", onTogglePause);
       window.removeEventListener("hero-step", onStep);
+      window.removeEventListener("hero-copy-link", onCopyLink);
       window.removeEventListener("keydown", onKey);
       canvas.removeEventListener("click", onClick);
       canvas.removeEventListener("mousemove", onMove);
@@ -917,6 +956,25 @@ export default function PathfindingBackground() {
                     {paused ? <Play size={13} /> : <Pause size={13} />}
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const url = control.current.routeLink();
+                    if (!url) return;
+                    try {
+                      await navigator.clipboard.writeText(url);
+                    } catch {
+                      window.history.replaceState(null, "", url);
+                    }
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 1600);
+                  }}
+                  className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+                  aria-label={copied ? "Link copied" : "Copy a link to this route"}
+                  title={copied ? "Link copied" : "Copy a link to this route"}
+                >
+                  {copied ? <Check size={13} className="text-emerald-300" /> : <Link2 size={13} />}
+                </button>
                 <button
                   type="button"
                   onClick={() => control.current.newRoute()}
@@ -1042,6 +1100,9 @@ export default function PathfindingBackground() {
                 {panel.picking === "goal"
                   ? "Now click where the route should end."
                   : "Click the graph to pick your own start and goal."}
+                <a href="/how-it-works/" className="ml-auto shrink-0 text-slate-400 underline decoration-white/20 underline-offset-2 hover:text-white">
+                  How it works
+                </a>
               </div>
             </div>
           </div>

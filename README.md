@@ -1,5 +1,8 @@
 # Steven Baran — Portfolio
 
+[![Tests](https://github.com/StevenTalking/StevenTalking.github.io/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/StevenTalking/StevenTalking.github.io/actions/workflows/tests.yml)
+[![Speed](https://github.com/StevenTalking/StevenTalking.github.io/actions/workflows/speed.yml/badge.svg?branch=main)](https://github.com/StevenTalking/StevenTalking.github.io/actions/workflows/speed.yml)
+
 Personal portfolio website built with Next.js, TypeScript, Tailwind CSS, and Framer Motion.
 
 **Live at:** [steventalking.github.io](https://steventalking.github.io)
@@ -40,6 +43,15 @@ npm run build
 ```
 
 Static output is generated in the `out/` directory — this is what gets deployed.
+
+### Tests
+
+```bash
+npm test                      # every algorithm on the site, checked against a reference
+node scripts/speed-check.mjs  # Lighthouse phone performance on out/, median of 3 (needs a build first)
+```
+
+Tests run on every push (`.github/workflows/tests.yml`), and a failing test stops the deploy. The speed check runs on every push to `main` (`.github/workflows/speed.yml`) and flags a median phone score below 95.
 
 ---
 

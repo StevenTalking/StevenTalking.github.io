@@ -1,6 +1,6 @@
-// Graph search behind the hero background: Dijkstra and A* on a random
-// geometric graph, written as step-by-step generators so every frame of the
-// animation is a real step of the algorithm.
+// Graph search behind the hero background: BFS, Dijkstra, bidirectional
+// Dijkstra, A* and greedy best-first on a random geometric graph, written so
+// every frame of the animation is one real step of the algorithm.
 
 export type Graph = {
   x: Float32Array;
@@ -61,7 +61,12 @@ export function buildGraph(
   k = 4,
   costAt: (x: number, y: number) => number = () => 1
 ): Graph {
-  const { xs, ys } = bestCandidate(n, rect.x, rect.y, rect.w, rect.h, rand);
+  const raw = bestCandidate(n, rect.x, rect.y, rect.w, rect.h, rand);
+  // Round to the Float32 precision the graph stores, before costing edges, so
+  // A*'s straight-line estimate (computed from the stored coordinates) can
+  // never exceed an edge's cost, not even by a rounding error.
+  const xs = raw.xs.map(Math.fround);
+  const ys = raw.ys.map(Math.fround);
   const nbr: number[][] = Array.from({ length: n }, () => []);
   const wt: number[][] = Array.from({ length: n }, () => []);
   const has = new Set<number>();

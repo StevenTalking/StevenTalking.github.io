@@ -15,6 +15,30 @@ export default function Footer() {
           <span className="text-slate-600">&copy; {new Date().getFullYear()}</span>
         </div>
 
+        {/* live status of the test suite that runs on every push */}
+        <div className="flex items-center gap-4 font-mono text-[11px] text-slate-500">
+          <a href="/how-it-works/" className="transition-colors hover:text-cyan-400">
+            How the hero works
+          </a>
+          <a
+            href="https://github.com/StevenTalking/StevenTalking.github.io/actions/workflows/tests.yml"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center opacity-80 transition-opacity hover:opacity-100"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="https://github.com/StevenTalking/StevenTalking.github.io/actions/workflows/tests.yml/badge.svg?branch=main"
+              alt="Tests"
+              width={108}
+              height={20}
+              loading="lazy"
+              // if GitHub can't be reached, show nothing rather than a broken image
+              onError={(e) => (e.currentTarget.style.display = "none")}
+            />
+          </a>
+        </div>
+
         <div className="flex items-center gap-3">
           {[
             { icon: Github, href: SOCIAL_LINKS.github, label: "GitHub" },

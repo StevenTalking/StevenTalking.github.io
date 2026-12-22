@@ -5,6 +5,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import SectionHeading from "@/components/SectionHeading";
 import CodeDrawer from "@/components/CodeDrawer";
+import ShareLink from "@/components/ShareLink";
+import { useUrlNumber, useUrlParam } from "@/hooks/useUrlParam";
 import { LRUCache, mulberry32, zipfSampler } from "@/lib/simulations";
 
 const KEYS = "ABCDEFGHIJKLMNOPQRSTUVWX".split(""); // 24 possible keys
@@ -55,10 +57,21 @@ export default function LruLab() {
   const [playChoice, setPlayChoice] = useState<boolean | null>(null);
   const playing = playChoice ?? !reduceMotion;
 
-  const [capacity, setCapacity] = useState(11);
-  const [workload, setWorkload] = useState<Workload>("zipf");
+  // workload and capacity can come from a shared link (?workload=scan&cache=8)
+  const urlCap = useUrlNumber("cache", 2, 16);
+  const urlWorkload = useUrlParam("workload");
+  const [capChoice, setCapacity] = useState<number | null>(null);
+  const [workloadChoice, setWorkload] = useState<Workload | null>(null);
+  const capacity = capChoice ?? (urlCap === null ? 11 : Math.round(urlCap));
+  const workload: Workload =
+    workloadChoice ?? (WORKLOADS.some((w) => w.id === urlWorkload) ? (urlWorkload as Workload) : "zipf");
+  const config = useRef({ capacity, workload });
+  useEffect(() => {
+    config.current = { capacity, workload };
+  }, [capacity, workload]);
   const cache = useRef(new LRUCache<string, true>(11));
   const source = useRef(makeSource("zipf", 7, 11));
+  const builtFor = useRef<Workload>("zipf");
   const counter = useRef(0);
   const [slots, setSlots] = useState<string[]>([]);
   const [last, setLast] = useState<Last>(null);
@@ -69,12 +82,20 @@ export default function LruLab() {
   const reset = useCallback((cap: number, wl: Workload) => {
     cache.current = new LRUCache<string, true>(cap);
     source.current = makeSource(wl, 7, cap);
+    builtFor.current = wl;
     setSlots([]);
     setLast(null);
     setStats({ hits: 0, misses: 0 });
   }, []);
 
   const request = useCallback((key: string) => {
+    // a shared link can set the workload and capacity after the first render
+    const { capacity: cap, workload: wl } = config.current;
+    if (cache.current.capacity !== cap || builtFor.current !== wl) {
+      cache.current = new LRUCache<string, true>(cap);
+      source.current = makeSource(wl, 7, cap);
+      builtFor.current = wl;
+    }
     const c = cache.current;
     const hit = c.get(key) !== undefined;
     const evicted = hit ? undefined : c.put(key, true);
@@ -270,7 +291,9 @@ export default function LruLab() {
           </div>
         </motion.div>
 
-        <CodeDrawer id="lru" tabs={[{ label: "LRU cache", names: ["LRUCache"] }, { label: "Zipf traffic", names: ["zipfSampler"] }]} />
+        <CodeDrawer id="lru" tabs={[{ label: "LRU cache", names: ["LRUCache"] }, { label: "Zipf traffic", names: ["zipfSampler"] }]}>
+          <ShareLink section="lru" params={{ workload, cache: capacity }} />
+        </CodeDrawer>
 
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {WRITEUP.map((w) => (

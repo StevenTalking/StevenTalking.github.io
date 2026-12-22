@@ -1,0 +1,31 @@
+name: Speed
+
+# Builds the site and fails if the median Lighthouse phone performance score
+# drops below 95. It runs beside the deploy and does not block it, because
+# shared CI machines vary from run to run.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Phone performance (median of 3)
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          SPEED_RUNS: "3"
+          SPEED_MIN: "95"
+        run: node scripts/speed-check.mjs

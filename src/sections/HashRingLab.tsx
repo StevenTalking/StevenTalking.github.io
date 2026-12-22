@@ -5,6 +5,8 @@ import { motion } from "framer-motion";
 import { Minus, Plus } from "lucide-react";
 import SectionHeading from "@/components/SectionHeading";
 import CodeDrawer from "@/components/CodeDrawer";
+import ShareLink from "@/components/ShareLink";
+import { useUrlNumber } from "@/hooks/useUrlParam";
 import { buildRing, fnv1a, moduloOwner, ringOwner } from "@/lib/simulations";
 
 const ALL_SERVERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
@@ -54,8 +56,13 @@ const WRITEUP = [
 ];
 
 export default function HashRingLab() {
-  const [count, setCount] = useState(4);
-  const [vnodes, setVnodes] = useState(8);
+  // server count and virtual nodes can come from a shared link (?servers=5&vnodes=64)
+  const urlCount = useUrlNumber("servers", 2, ALL_SERVERS.length);
+  const urlVnodes = useUrlNumber("vnodes", 1, 64);
+  const [countChoice, setCount] = useState<number | null>(null);
+  const [vnodesChoice, setVnodes] = useState<number | null>(null);
+  const count = countChoice ?? (urlCount === null ? 4 : Math.round(urlCount));
+  const vnodes = vnodesChoice ?? (urlVnodes !== null && VNODE_CHOICES.includes(urlVnodes) ? urlVnodes : 8);
   const [change, setChange] = useState<Change>(null);
   const [movedDots, setMovedDots] = useState<Set<number>>(new Set());
   // The key dots are decoration: draw them once the browser is idle, so they
@@ -261,7 +268,9 @@ export default function HashRingLab() {
           </div>
         </motion.div>
 
-        <CodeDrawer id="hashing" tabs={[{ label: "Ring lookup", names: ["buildRing", "ringOwner"] }, { label: "FNV-1a hash", names: ["fnv1a"] }, { label: "Hash mod N", names: ["moduloOwner"] }]} />
+        <CodeDrawer id="hashing" tabs={[{ label: "Ring lookup", names: ["buildRing", "ringOwner"] }, { label: "FNV-1a hash", names: ["fnv1a"] }, { label: "Hash mod N", names: ["moduloOwner"] }]}>
+          <ShareLink section="hashing" params={{ servers: count, vnodes }} />
+        </CodeDrawer>
 
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {WRITEUP.map((w) => (

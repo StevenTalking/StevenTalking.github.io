@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from "react";
 
-const SECTIONS = ["hero", "about", "projects", "lab", "hashing", "lru", "skills", "contact"];
-// the three Lab demos all highlight the "Lab" nav link
-const ALIAS: Record<string, string> = { hashing: "lab", lru: "lab" };
+const SECTIONS = ["hero", "about", "projects", "lab", "hashing", "lru", "balancer", "skills", "contact"];
+// all the Lab demos highlight the "Lab" nav link
+const ALIAS: Record<string, string> = { hashing: "lab", lru: "lab", balancer: "lab" };
 
 export function useScrollSpy() {
   const [activeSection, setActiveSection] = useState("hero");

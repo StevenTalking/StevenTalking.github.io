@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const SRC = "src/lib/simulations.ts";
 const OUT = "src/lib/snippets.generated.ts";
-const NAMES = ["FixedWindow", "SlidingWindowLog", "TokenBucket", "LRUCache", "zipfSampler", "fnv1a", "buildRing", "ringOwner", "moduloOwner"];
+const NAMES = ["FixedWindow", "SlidingWindowLog", "TokenBucket", "LRUCache", "zipfSampler", "fnv1a", "buildRing", "ringOwner", "moduloOwner", "pickRandom", "makeRoundRobin", "pickLeastConnections", "pickTwoChoices", "ServerPool"];
 
 const lines = readFileSync(SRC, "utf8").split("\n");
 const snippets = {};
