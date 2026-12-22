@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Pause, Play, Zap } from "lucide-react";
 import SectionHeading from "@/components/SectionHeading";
+import CodeDrawer from "@/components/CodeDrawer";
 import { FixedWindow, SlidingWindowLog, TokenBucket } from "@/lib/simulations";
 
 // Every limiter gets the same request stream and the same budget:
@@ -345,6 +346,8 @@ export default function Lab() {
         </motion.div>
 
         {/* write-up */}
+        <CodeDrawer id="rate-limiters" tabs={[{ label: "Fixed window", names: ["FixedWindow"] }, { label: "Sliding window log", names: ["SlidingWindowLog"] }, { label: "Token bucket", names: ["TokenBucket"] }]} />
+
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {WRITEUPS.map((w) => (
             <article

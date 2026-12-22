@@ -1,12 +1,23 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X } from "lucide-react";
+import { Menu, Search, X } from "lucide-react";
 import { NAV_LINKS } from "@/lib/data";
 import { useScrollSpy } from "@/hooks/useScrollSpy";
 
+// The command menu's code loads only the first time someone opens it.
+const CommandMenu = dynamic(() => import("@/components/CommandMenu"), { ssr: false });
+const isMac = () => /Mac|iPhone|iPad/.test(navigator.userAgent);
+
 export default function Navbar() {
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const mac = useSyncExternalStore(
+    () => () => {},
+    isMac,
+    () => true
+  );
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -26,6 +37,18 @@ export default function Navbar() {
     };
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  // Cmd-K / Ctrl-K opens the command menu from anywhere on the page
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   useEffect(() => {
@@ -90,9 +113,32 @@ export default function Navbar() {
                 </a>
               </li>
             ))}
+            <li className="ml-3">
+              <button
+                type="button"
+                onClick={() => setCmdOpen(true)}
+                aria-label="Open the command menu"
+                aria-keyshortcuts={mac ? "Meta+K" : "Control+K"}
+                className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] py-1.5 pr-1.5 pl-3 text-xs text-slate-400 transition-colors hover:border-cyan-400/40 hover:text-white"
+              >
+                <Search size={13} />
+                Search
+                <kbd className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                  {mac ? "⌘K" : "Ctrl K"}
+                </kbd>
+              </button>
+            </li>
           </ul>
 
-          {/* Mobile Toggle */}
+          {/* Mobile: command menu, then menu toggle */}
+          <button
+            type="button"
+            onClick={() => setCmdOpen(true)}
+            className="relative z-50 ml-auto mr-1 flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 transition-colors hover:text-white md:hidden"
+            aria-label="Open the command menu"
+          >
+            <Search size={19} />
+          </button>
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
             className="relative z-50 flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 transition-colors hover:text-white md:hidden"
@@ -142,6 +188,8 @@ export default function Navbar() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {cmdOpen && <CommandMenu onClose={() => setCmdOpen(false)} />}
     </>
   );
 }

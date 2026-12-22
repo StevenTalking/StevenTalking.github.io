@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import SectionHeading from "@/components/SectionHeading";
+import CodeDrawer from "@/components/CodeDrawer";
 import { LRUCache, mulberry32, zipfSampler } from "@/lib/simulations";
 
 const KEYS = "ABCDEFGHIJKLMNOPQRSTUVWX".split(""); // 24 possible keys
@@ -268,6 +269,8 @@ export default function LruLab() {
             </div>
           </div>
         </motion.div>
+
+        <CodeDrawer id="lru" tabs={[{ label: "LRU cache", names: ["LRUCache"] }, { label: "Zipf traffic", names: ["zipfSampler"] }]} />
 
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {WRITEUP.map((w) => (

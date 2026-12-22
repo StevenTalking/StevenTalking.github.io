@@ -124,3 +124,12 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* command menu */
+@keyframes cmdk-fade { from { opacity: 0 } }
+@keyframes cmdk-pop { from { opacity: 0; transform: translateY(-6px) scale(0.985) } }
+.cmdk-fade { animation: cmdk-fade 140ms ease-out }
+.cmdk-pop { animation: cmdk-pop 160ms cubic-bezier(0.22, 1, 0.36, 1) }
+@media (prefers-reduced-motion: reduce) {
+  .cmdk-fade, .cmdk-pop { animation: none }
+}

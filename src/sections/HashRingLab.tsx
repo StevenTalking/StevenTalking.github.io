@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Minus, Plus } from "lucide-react";
 import SectionHeading from "@/components/SectionHeading";
+import CodeDrawer from "@/components/CodeDrawer";
 import { buildRing, fnv1a, moduloOwner, ringOwner } from "@/lib/simulations";
 
 const ALL_SERVERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
@@ -259,6 +260,8 @@ export default function HashRingLab() {
             </div>
           </div>
         </motion.div>
+
+        <CodeDrawer id="hashing" tabs={[{ label: "Ring lookup", names: ["buildRing", "ringOwner"] }, { label: "FNV-1a hash", names: ["fnv1a"] }, { label: "Hash mod N", names: ["moduloOwner"] }]} />
 
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {WRITEUP.map((w) => (

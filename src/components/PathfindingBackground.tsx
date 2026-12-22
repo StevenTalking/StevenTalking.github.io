@@ -110,6 +110,7 @@ export default function PathfindingBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
   const control = useRef({ paused: false, newRoute: () => {} });
+  const togglePauseRef = useRef(() => {});
   const [panel, setPanel] = useState<Panel | null>(null);
   const [paused, setPaused] = useState(false);
   const [animated, setAnimated] = useState(true);
@@ -605,6 +606,12 @@ export default function PathfindingBackground() {
       }
     };
 
+    // the command menu can drive the background too
+    const onNewRoute = () => control.current.newRoute();
+    const onTogglePause = () => togglePauseRef.current();
+    window.addEventListener("hero-new-route", onNewRoute);
+    window.addEventListener("hero-toggle-pause", onTogglePause);
+
     const io = new IntersectionObserver(([e]) => {
       onScreen = e.isIntersecting;
       if (onScreen) start();
@@ -650,6 +657,8 @@ export default function PathfindingBackground() {
       io.disconnect();
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("hero-new-route", onNewRoute);
+      window.removeEventListener("hero-toggle-pause", onTogglePause);
       window.removeEventListener("load", onLoad);
       window.clearTimeout(resizeTimer);
       if (hasIdle) window.cancelIdleCallback(kickoff);
@@ -661,6 +670,9 @@ export default function PathfindingBackground() {
     control.current.paused = !control.current.paused;
     setPaused(control.current.paused);
   };
+  useEffect(() => {
+    togglePauseRef.current = togglePause;
+  });
 
   const maxScore = panel ? Math.max(1, ...Object.values(panel.scores).map((v) => v ?? 0)) : 1;
 
