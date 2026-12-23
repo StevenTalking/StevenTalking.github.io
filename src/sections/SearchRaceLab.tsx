@@ -310,7 +310,7 @@ export default function SearchRaceLab() {
 
   return (
     <div>
-      <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-400">
+      <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-300">
         Two shortest-path searches race on the same graph from the same start to the same goal, settling nodes at the
         same rate. The orange haze is congestion, where roads cost up to three times their length. Pick any two.
       </p>

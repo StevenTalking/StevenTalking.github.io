@@ -177,7 +177,7 @@ export default function LoadBalancerLab() {
 
   return (
     <div>
-        <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-400">
+        <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-300">
           Four ways to spread the same stream of requests over 8 servers. Each bar is one server&apos;s queue.
           Turn on the slow server or push the load up, and watch whose slowest requests (p99) fall apart.
         </p>
@@ -300,7 +300,7 @@ export default function LoadBalancerLab() {
               );
             })}
           </div>
-          <p className="font-mono text-[11px] leading-relaxed text-slate-500">
+          <p className="font-mono text-[11px] leading-relaxed text-slate-400">
             Requests arrive at random (Poisson) with random sizes averaging {MEAN_WORK * 1000} ms of work; every policy gets
             the identical stream. Latency is time waiting plus time served, over the last {WINDOW_S} seconds.
           </p>

@@ -1052,7 +1052,7 @@ export default function PathfindingBackground() {
           (under the social links) so it can never sit on top of the buttons */}
       {captionSlot && panel &&
         createPortal(
-        <p className="text-center font-mono text-[10px] leading-relaxed text-slate-500">
+        <p className="text-center font-mono text-[10px] leading-relaxed text-slate-400">
           {panel.scores.dijkstra !== undefined && panel.scores.astar !== undefined && panel.scores.bidirectional !== undefined ? (
             <>
               Behind this page: a real shortest-path search over {panel.nodes} nodes with congestion. Same best route, found by

@@ -56,7 +56,7 @@ export default function HowItWorks() {
         <div>
           <p className="mb-3 font-mono text-sm uppercase tracking-widest text-cyan-400">Write-up</p>
           <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl">How the hero works</h1>
-          <p className="mt-5 text-lg leading-relaxed text-slate-400">
+          <p className="mt-5 text-lg leading-relaxed text-slate-300">
             The background on the home page isn&apos;t a looping animation. Every lit edge is a node a real search settled,
             in the order it settled it, on a graph built for your screen when the page loads. Here is what runs, and why
             each piece is the way it is. The code is in{" "}

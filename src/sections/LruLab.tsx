@@ -125,7 +125,7 @@ export default function LruLab() {
 
   return (
     <div>
-        <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-400">
+        <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-300">
           A least-recently-used cache in front of 24 keys. Requests stream in on their own, or tap a key
           to request it yourself. Hits move to the front, misses push the oldest key out.
         </p>

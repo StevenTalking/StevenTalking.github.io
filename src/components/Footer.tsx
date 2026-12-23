@@ -1,7 +1,11 @@
 "use client";
 
 import { Github, Instagram, Mail } from "lucide-react";
+import dynamic from "next/dynamic";
 import { SOCIAL_LINKS } from "@/lib/data";
+
+// this visit's real load time and frame rate, measured in the browser
+const VisitStatsLine = dynamic(() => import("@/components/VisitStats").then((m) => m.VisitStatsLine), { ssr: false });
 
 export default function Footer() {
   return (
@@ -57,6 +61,9 @@ export default function Footer() {
             </a>
           ))}
         </div>
+      </div>
+      <div className="mx-auto mt-5 max-w-6xl px-6 text-center sm:text-left lg:px-8">
+        <VisitStatsLine />
       </div>
     </footer>
   );

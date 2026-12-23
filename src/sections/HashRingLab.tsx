@@ -122,7 +122,7 @@ export default function HashRingLab() {
 
   return (
     <div>
-        <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-400">
+        <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-300">
           {KEY_COUNT.toLocaleString("en-US")} keys spread over a hash ring. Add or remove a server
           and see how few keys move, next to what plain hash-mod-N would do.
         </p>
@@ -168,7 +168,7 @@ export default function HashRingLab() {
                 {vnodes} vnode{vnodes > 1 ? "s" : ""} each
               </text>
             </svg>
-            <p className="mt-2 text-center font-mono text-[10px] text-slate-500">
+            <p className="mt-2 text-center font-mono text-[10px] text-slate-400">
               outlined dots moved in the last change
             </p>
           </div>

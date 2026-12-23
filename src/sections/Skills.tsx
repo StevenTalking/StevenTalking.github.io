@@ -97,7 +97,7 @@ export default function Skills() {
                   </div>
                 </div>
 
-                <p className="relative mb-5 text-sm leading-relaxed text-slate-400">
+                <p className="relative mb-5 text-sm leading-relaxed text-slate-300">
                   {category.description}
                 </p>
 

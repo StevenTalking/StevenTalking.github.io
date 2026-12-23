@@ -115,7 +115,7 @@ export default function About() {
               My work is driven by the belief that even the most complex information can
               be made accessible through thoughtful, well-crafted technology.
             </p>
-            <p className="text-base leading-relaxed text-slate-400">
+            <p className="text-base leading-relaxed text-slate-300">
               With a strong foundation in{" "}
               <span className="font-medium text-cyan-400">Machine Learning</span>,{" "}
               <span className="font-medium text-cyan-400">Scalability</span>, and modern
@@ -124,7 +124,7 @@ export default function About() {
               particularly drawn to analytics and data-heavy interfaces
               where clarity and speed are non-negotiable.
             </p>
-            <p className="text-base leading-relaxed text-slate-400">
+            <p className="text-base leading-relaxed text-slate-300">
               I believe great software is built with empathy — for the user navigating
               the interface, for the developer reading the code next, and for the
               business goals that guide the product forward.
@@ -167,7 +167,7 @@ export default function About() {
                   </div>
                   <h3 className="text-sm font-semibold text-white">{item.title}</h3>
                 </div>
-                <p className="text-xs leading-relaxed text-slate-400 pl-11">
+                <p className="text-xs leading-relaxed text-slate-300 pl-11">
                   {item.description}
                 </p>
               </motion.div>

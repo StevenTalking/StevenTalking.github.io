@@ -22,7 +22,7 @@ export default function Explainers({ items, label = "How each one works" }: { it
           <article key={w.name}>
             <h3 className="text-base font-semibold text-white">{w.name}</h3>
             <p className="mt-1 font-mono text-[11px] text-cyan-400/80">{w.complexity}</p>
-            <p className="mt-2 text-sm leading-relaxed text-slate-400">{w.body}</p>
+            <p className="mt-2 text-sm leading-relaxed text-slate-300">{w.body}</p>
           </article>
         ))}
       </div>

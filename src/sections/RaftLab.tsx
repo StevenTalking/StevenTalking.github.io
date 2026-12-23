@@ -125,7 +125,7 @@ export default function RaftLab() {
 
   return (
     <div>
-      <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-400">
+      <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-300">
         Five servers agree on one log with the Raft protocol (the one inside etcd, Consul and CockroachDB). Tap a
         server to stop it. Stop the leader and the rest elect a new one; stop three and writes can no longer commit.
       </p>
@@ -305,7 +305,7 @@ export default function RaftLab() {
             </div>
           </div>
         </div>
-        <p className="mt-3 font-mono text-[10px] leading-relaxed text-slate-500">
+        <p className="mt-3 font-mono text-[10px] leading-relaxed text-slate-400">
           <span className="text-violet-300">●</span> vote request <span className="ml-2 text-emerald-300">●</span> vote{" "}
           <span className="ml-2 text-cyan-300">●</span> heartbeat <span className="ml-2 text-amber-300">●</span> new entries. Rings
           around followers are their election timers.

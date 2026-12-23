@@ -65,7 +65,7 @@ export default function BloomLab() {
 
   return (
     <div>
-      <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-400">
+      <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-300">
         A set of tool names squeezed into {M} bits. Add names, then check any word: the filter says &quot;definitely
         not&quot; or &quot;probably yes&quot;, and sometimes &quot;probably yes&quot; is wrong. Change k, the number of
         hash functions, and watch the error rate follow the formula.
@@ -143,7 +143,7 @@ export default function BloomLab() {
                 <div className="text-lg font-bold text-slate-200">{pct(expected)}</div>
               </div>
             </div>
-            <p className="-mt-2 font-mono text-[10px] leading-relaxed text-slate-500">
+            <p className="-mt-2 font-mono text-[10px] leading-relaxed text-slate-400">
               False positives measured on 2,000 words never added, next to (1 − e^(−kn/m))^k.
             </p>
 

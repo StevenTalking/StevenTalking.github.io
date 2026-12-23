@@ -1,4 +1,4 @@
-// Copies the real implementations out of src/lib (simulations, raft, bloom, pathfinding) into a module
+// Copies the real implementations out of src/lib (simulations, raft, bloom, sandbox, crdt, pathfinding) into a module
 // the "Show the code" drawers import, so the code on the page is always the
 // code that runs. Runs before every build (npm "prebuild").
 import { readFileSync, writeFileSync } from "node:fs";
@@ -8,6 +8,8 @@ const SOURCES = {
   "src/lib/simulations.ts": ["FixedWindow", "SlidingWindowLog", "TokenBucket", "LRUCache", "zipfSampler", "fnv1a", "buildRing", "ringOwner", "moduloOwner", "pickRandom", "makeRoundRobin", "pickLeastConnections", "pickTwoChoices", "ServerPool"],
   "src/lib/raft.ts": ["RaftCluster"],
   "src/lib/bloom.ts": ["BloomFilter", "hash32", "bloomFalsePositiveRate", "bloomBestK"],
+  "src/lib/sandbox.ts": ["Pipeline", "queueFactor", "zipfHitRatio"],
+  "src/lib/crdt.ts": ["TextCRDT", "newer"],
   "src/lib/pathfinding.ts": ["createSearch", "createBidirectional", "MinHeap", "closeEdgesCrossing"],
 };
 

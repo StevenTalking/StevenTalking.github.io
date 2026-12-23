@@ -136,7 +136,7 @@ export default function Projects() {
                 </h3>
 
                 {/* Description */}
-                <p className="mb-4 text-sm leading-relaxed text-slate-400">
+                <p className="mb-4 text-sm leading-relaxed text-slate-300">
                   {project.description}
                 </p>
 

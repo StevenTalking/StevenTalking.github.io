@@ -8,6 +8,7 @@ import SectionHeading from "@/components/SectionHeading";
 // so none of it holds up the first paint of the page above.
 const loading = () => <div className="min-h-[460px] rounded-2xl border border-white/[0.06] bg-white/[0.015]" />;
 const TABS = [
+  { id: "sandbox", label: "System design", topic: "find the bottleneck", Lab: dynamic(() => import("@/sections/SandboxLab"), { loading, ssr: false }) },
   { id: "raft", label: "Consensus", topic: "Raft", Lab: dynamic(() => import("@/sections/RaftLab"), { loading, ssr: false }) },
   { id: "balancer", label: "Load balancing", topic: "p99 latency", Lab: dynamic(() => import("@/sections/LoadBalancerLab"), { loading, ssr: false }) },
   { id: "rate-limiter", label: "Rate limiting", topic: "token bucket", Lab: dynamic(() => import("@/sections/Lab"), { loading, ssr: false }) },
@@ -15,6 +16,7 @@ const TABS = [
   { id: "lru", label: "Caching", topic: "LRU", Lab: dynamic(() => import("@/sections/LruLab"), { loading, ssr: false }) },
   { id: "bloom", label: "Membership", topic: "Bloom filter", Lab: dynamic(() => import("@/sections/BloomLab"), { loading, ssr: false }) },
   { id: "race", label: "Graph search", topic: "race", Lab: dynamic(() => import("@/sections/SearchRaceLab"), { loading, ssr: false }) },
+  { id: "collab", label: "Collaboration", topic: "CRDT merge", Lab: dynamic(() => import("@/sections/CollabLab"), { loading, ssr: false }) },
 ] as const;
 export type LabTab = (typeof TABS)[number]["id"];
 const IDS = TABS.map((t) => t.id) as readonly string[];
@@ -45,7 +47,7 @@ export function openLabTab(id: string) {
 
 export default function LabSection() {
   const fromUrl = useSyncExternalStore(subscribe, readTab, () => "");
-  const active = (fromUrl || "raft") as LabTab;
+  const active = (fromUrl || "sandbox") as LabTab;
   const current = TABS.find((t) => t.id === active)!;
   const Lab = current.Lab;
   const barRef = useRef<HTMLDivElement>(null);
@@ -67,7 +69,7 @@ export default function LabSection() {
       <div className="relative mx-auto max-w-6xl px-6 lg:px-8">
         <SectionHeading label="Lab" title="Systems, Live" />
 
-        <p className="mx-auto -mt-4 mb-8 max-w-3xl text-center text-base leading-relaxed text-slate-400">
+        <p className="mx-auto -mt-4 mb-8 max-w-3xl text-center text-base leading-relaxed text-slate-300">
           After 14+ years of building, these are my working notes as a subject-matter expert in{" "}
           <span className="text-slate-200">system design and algorithmic infrastructure</span>, as live data
           visualizations. Each one runs the real algorithm, and you can break it and read its code.

@@ -28,6 +28,8 @@ import dynamic from "next/dynamic";
 
 // The background loads in its own chunk after the page, so it never delays the first paint.
 const PathfindingBackground = dynamic(() => import("@/components/PathfindingBackground"), { ssr: false });
+// on big screens, this visit's real load time and frame rate sit in the hero's corner
+const VisitStatsChip = dynamic(() => import("@/components/VisitStats").then((m) => m.VisitStatsChip), { ssr: false });
 
 function TypingEffect({ texts }: { texts: string[] }) {
   const longest = texts.reduce((a, b) => (b.length > a.length ? b : a), "");
@@ -140,7 +142,7 @@ export default function Hero() {
             initial={{ y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.6 }}
-            className="mt-5 text-xl text-slate-400 sm:text-2xl"
+            className="mt-5 text-xl text-slate-200 sm:text-2xl"
           >
             I build{" "}
             <TypingEffect
@@ -158,10 +160,12 @@ export default function Hero() {
             initial={{ y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.8 }}
-            className="mx-auto mt-6 max-w-lg text-base leading-relaxed text-slate-400/90 sm:text-lg lg:mx-0"
+            className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-slate-200 sm:text-xl lg:mx-0"
           >
-            Full Stack Software Engineer specializing in algorithmic design and server architecture.
-            I craft polished, performant technologies that turn complex data into clear insights.
+            <span className="font-semibold text-white">Full Stack Software Engineer</span> specializing in{" "}
+            <span className="font-semibold text-cyan-300">algorithmic design</span> and{" "}
+            <span className="font-semibold text-cyan-300">server architecture</span>. I craft polished, performant
+            technologies that turn complex data into <span className="font-semibold text-white">clear insights</span>.
           </motion.p>
 
           {/* CTA buttons */}
@@ -173,20 +177,17 @@ export default function Hero() {
           >
             <a
               href="#projects"
-              className="group relative inline-flex items-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-cyan-400 to-cyan-500 px-7 py-3.5 text-sm font-semibold text-navy-950 transition-all duration-300 hover:shadow-[0_0_40px_rgba(34,211,238,0.35)]"
+              className="group inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-7 py-3.5 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-300 hover:border-cyan-400/40 hover:bg-white/[0.07] hover:shadow-[0_0_20px_rgba(34,211,238,0.12)]"
             >
-              <span className="relative z-10">View Projects</span>
-              <ChevronRight
-                size={16}
-                className="relative z-10 transition-transform duration-300 group-hover:translate-x-1"
-              />
-              <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-white/0 via-white/25 to-white/0 transition-transform duration-700 group-hover:translate-x-full" />
+              View Projects
+              <ChevronRight size={16} className="transition-transform duration-300 group-hover:translate-x-1" />
             </a>
             <a
               href="#contact"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-7 py-3.5 text-sm font-semibold text-slate-300 backdrop-blur-sm transition-all duration-300 hover:border-cyan-400/30 hover:bg-white/[0.05] hover:text-white hover:shadow-[0_0_20px_rgba(34,211,238,0.1)]"
+              className="group relative inline-flex items-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-cyan-400 to-cyan-500 px-7 py-3.5 text-sm font-semibold text-navy-950 transition-all duration-300 hover:shadow-[0_0_40px_rgba(34,211,238,0.35)]"
             >
-              Get in Touch
+              <span className="relative z-10">Get in Touch</span>
+              <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-white/0 via-white/25 to-white/0 transition-transform duration-700 group-hover:translate-x-full" />
             </a>
           </motion.div>
 
@@ -197,7 +198,7 @@ export default function Hero() {
             transition={{ duration: 0.6, delay: 1.3 }}
             className="pointer-events-auto mx-auto mt-10 flex w-fit items-center justify-center gap-3 lg:mx-0"
           >
-            <span className="mr-2 text-xs text-slate-600">Find me on</span>
+            <span className="mr-2 text-xs text-slate-400">Find me on</span>
             {[
               { icon: GithubIcon, href: SOCIAL_LINKS.github, label: "GitHub" },
               { icon: InstagramIcon, href: SOCIAL_LINKS.instagram, label: "Instagram" },
@@ -218,6 +219,10 @@ export default function Hero() {
         </div>
         {/* phones: the note on the live search goes here, in flow, filled in by the background */}
         <div id="hero-caption" className="mx-auto mt-8 min-h-[5.25rem] max-w-md lg:hidden" />
+      </div>
+
+      <div className="absolute bottom-6 left-6 z-10 hidden lg:block">
+        <VisitStatsChip />
       </div>
 
       {/* Scroll indicator (big screens only; on phones the hero runs past one screen) */}

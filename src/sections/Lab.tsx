@@ -243,7 +243,7 @@ export default function Lab() {
 
   return (
     <div>
-        <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-400">
+        <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-300">
           Three ways to hold a client to 5 requests per second, fed the same random traffic.
           Turn up the load or fire a burst and watch where they disagree. The code is in{" "}
           <a

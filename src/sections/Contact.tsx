@@ -57,7 +57,7 @@ export default function Contact() {
               I&apos;m always open to discussing new projects, creative ideas, or
               opportunities to be part of something great.
             </p>
-            <p className="text-sm leading-relaxed text-slate-400">
+            <p className="text-sm leading-relaxed text-slate-300">
               Whether you have a question, a project idea, or just want to say hello — I&apos;d love
               to hear from you. Let&apos;s build something together.
             </p>
