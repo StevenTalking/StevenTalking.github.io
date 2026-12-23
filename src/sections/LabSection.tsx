@@ -68,9 +68,9 @@ export default function LabSection() {
         <SectionHeading label="Lab" title="Systems, Live" />
 
         <p className="mx-auto -mt-4 mb-8 max-w-3xl text-center text-base leading-relaxed text-slate-400">
-          Live data visualizations of what I know as a subject-matter expert in{" "}
-          <span className="text-slate-200">system design and algorithmic infrastructure</span>. Each one runs the real
-          algorithm, not an animation of it. Push it until something breaks, then open the code that runs it.
+          After 14+ years of building, these are my working notes as a subject-matter expert in{" "}
+          <span className="text-slate-200">system design and algorithmic infrastructure</span>, as live data
+          visualizations. Each one runs the real algorithm, and you can break it and read its code.
         </p>
 
         <div
