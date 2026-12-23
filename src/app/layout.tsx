@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { SITE_URL, SOCIAL_LINKS } from "@/lib/data";
+import { reloadGuardScript } from "@/lib/reloadGuard";
 
 const TITLE = "Steven Baran | Software Engineer";
 const DESCRIPTION =
@@ -72,6 +73,8 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <head>
+        {/* first in the page: reload once if the site's code fails to load mid-update */}
+        <script dangerouslySetInnerHTML={{ __html: reloadGuardScript }} />
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link
           rel="preload"

@@ -1,7 +1,8 @@
 "use client";
 
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { Pause, Play, Zap } from "lucide-react";
 import SectionHeading from "@/components/SectionHeading";
 import CodeDrawer from "@/components/CodeDrawer";
@@ -97,7 +98,7 @@ export default function Lab() {
   const [rateChoice, setRate] = useState<number | null>(null);
   const rate = rateChoice ?? (urlRate === null ? 4 : Math.round(urlRate));
   // Paused by default for visitors who ask for less motion; the button overrides.
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = usePrefersReducedMotion();
   const [playChoice, setPlayChoice] = useState<boolean | null>(null);
   const playing = playChoice ?? !reduceMotion;
   const [stats, setStats] = useState<{ state: string; ok: number; no: number }[]>([]);

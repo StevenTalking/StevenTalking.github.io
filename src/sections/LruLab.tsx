@@ -1,7 +1,8 @@
 "use client";
 
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import SectionHeading from "@/components/SectionHeading";
 import CodeDrawer from "@/components/CodeDrawer";
@@ -53,7 +54,7 @@ const WRITEUP = [
 ];
 
 export default function LruLab() {
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = usePrefersReducedMotion();
   const [playChoice, setPlayChoice] = useState<boolean | null>(null);
   const playing = playChoice ?? !reduceMotion;
 

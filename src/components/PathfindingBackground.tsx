@@ -181,6 +181,7 @@ export default function PathfindingBackground() {
     let running = false;
     let onScreen = true;
     let staticMode = false;
+    let forceMotion = false; // the visitor pressed Play despite a reduce-motion setting
     let ready = false;
 
     const isPhone = () => W < 768;
@@ -229,7 +230,8 @@ export default function PathfindingBackground() {
     }
 
     function build() {
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      // phones draw at a lower resolution: the search runs every frame there, and pixels are the cost
+      dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.25 : 1.5);
       W = window.innerWidth;
       H = canvas!.parentElement?.clientHeight || window.innerHeight;
       canvas!.width = W * dpr;
@@ -676,7 +678,7 @@ export default function PathfindingBackground() {
     function setup(skipBuild = false) {
       stop();
       if (!skipBuild) build();
-      staticMode = reduceMotion || isPhone();
+      staticMode = reduceMotion && !forceMotion;
       setAnimated(!staticMode);
       const now = performance.now();
       if (staticMode) {
@@ -822,6 +824,14 @@ export default function PathfindingBackground() {
     const onTogglePause = () => togglePauseRef.current();
     window.addEventListener("hero-new-route", onNewRoute);
     window.addEventListener("hero-toggle-pause", onTogglePause);
+    // with "reduce motion" on, the hero shows a finished result until the visitor asks for the animation
+    const onPlayMotion = () => {
+      if (!ready || !staticMode) return;
+      forceMotion = true;
+      setup(true);
+      start();
+    };
+    window.addEventListener("hero-play-motion", onPlayMotion);
 
     const io = new IntersectionObserver(([e]) => {
       onScreen = e.isIntersecting;
@@ -871,6 +881,7 @@ export default function PathfindingBackground() {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("hero-new-route", onNewRoute);
       window.removeEventListener("hero-toggle-pause", onTogglePause);
+      window.removeEventListener("hero-play-motion", onPlayMotion);
       window.removeEventListener("hero-step", onStep);
       window.removeEventListener("hero-copy-link", onCopyLink);
       window.removeEventListener("keydown", onKey);
@@ -905,20 +916,37 @@ export default function PathfindingBackground() {
 
       {/* small screens: a short note on what the background is, placed in the hero's own flow
           (under the social links) so it can never sit on top of the buttons */}
-      {captionSlot && panel && panel.scores.dijkstra !== undefined && panel.scores.astar !== undefined &&
+      {captionSlot && panel &&
         createPortal(
         <p className="text-center font-mono text-[10px] leading-relaxed text-slate-500">
-          Behind this page: a real shortest-path search over {panel.nodes} nodes with congestion. Same best route, found by
-          Dijkstra in {panel.scores.dijkstra} steps, from both ends in {panel.scores.bidirectional}, by A* in{" "}
-          {panel.scores.astar}.
-          {panel.scores.greedy !== undefined && (panel.extra.greedy ?? 0) >= 0.005 && (
+          {panel.scores.dijkstra !== undefined && panel.scores.astar !== undefined && panel.scores.bidirectional !== undefined ? (
             <>
-              {" "}Greedy search takes {panel.scores.greedy} but pays {Math.round(100 * (panel.extra.greedy ?? 0))}% more.
+              Behind this page: a real shortest-path search over {panel.nodes} nodes with congestion. Same best route, found by
+              Dijkstra in {panel.scores.dijkstra} steps, from both ends in {panel.scores.bidirectional}, by A* in{" "}
+              {panel.scores.astar}.
+              {panel.scores.greedy !== undefined && (panel.extra.greedy ?? 0) >= 0.005 && (
+                <> Greedy search takes {panel.scores.greedy} but pays {Math.round(100 * (panel.extra.greedy ?? 0))}% more.</>
+              )}
             </>
-          )}{" "}
+          ) : (
+            <>
+              Behind this page: a live shortest-path search over {panel.nodes} nodes with congestion. Now running:{" "}
+              <span className="text-slate-300">{ALGO_LABEL[panel.algo]}</span>, {panel.explored} nodes settled.
+            </>
+          )}
+          {" "}
           <span className="text-cyan-300/80">
             {panel.picking === "goal" ? "Now tap where the route should end." : "Tap two dots to pick your own route."}
           </span>
+          {!animated && (
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("hero-play-motion"))}
+              className="pointer-events-auto mx-auto mt-3 flex items-center gap-1.5 rounded-lg border border-cyan-400/30 px-3 py-1.5 text-[11px] text-cyan-300"
+            >
+              <Play size={12} /> Your phone asks for less motion. Play the search anyway
+            </button>
+          )}
         </p>,
           captionSlot
         )}
@@ -950,6 +978,17 @@ export default function PathfindingBackground() {
                     aria-keyshortcuts="ArrowRight"
                   >
                     Step <ChevronRight size={12} />
+                  </button>
+                )}
+                {!animated && (
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new Event("hero-play-motion"))}
+                    className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+                    aria-label="Play the search (shown still because your device asks for less motion)"
+                    title="Play the search"
+                  >
+                    <Play size={13} />
                   </button>
                 )}
                 {animated && (

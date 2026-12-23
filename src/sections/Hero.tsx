@@ -1,7 +1,8 @@
 "use client";
 
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useEffect, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { Mail, ChevronRight } from "lucide-react";
 
 function GithubIcon({ size = 17 }: { size?: number }) {
@@ -33,10 +34,17 @@ function TypingEffect({ texts }: { texts: string[] }) {
   const [textIndex, setTextIndex] = useState(0);
   const [charIndex, setCharIndex] = useState(0);
   const [isDeleting, setIsDeleting] = useState(false);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = usePrefersReducedMotion();
 
   useEffect(() => {
-    if (reduceMotion) return;
+    if (reduceMotion) {
+      // show the first phrase whole, without typing; set after hydration so server and client match
+      const t = setTimeout(() => {
+        setTextIndex(0);
+        setCharIndex(texts[0].length);
+      }, 0);
+      return () => clearTimeout(t);
+    }
     const currentText = texts[textIndex];
     const timeout = setTimeout(
       () => {
@@ -68,7 +76,7 @@ function TypingEffect({ texts }: { texts: string[] }) {
         {longest}
       </span>
       <span className="col-start-1 row-start-1" aria-hidden="true">
-        {reduceMotion ? texts[0] : texts[textIndex].slice(0, charIndex)}
+        {texts[textIndex].slice(0, charIndex)}
         <motion.span
           animate={{ opacity: [1, 0] }}
           transition={{ duration: 0.5, repeat: Infinity, repeatType: "reverse" }}
@@ -89,7 +97,8 @@ export default function Hero() {
       {/* Hero content — left-anchored */}
       {/* the empty space around the words passes clicks through to the graph */}
       <div className="pointer-events-none relative mx-auto w-full max-w-6xl px-6 pb-14 pt-28 lg:px-8 lg:pb-20 lg:pt-0">
-        <div data-hero-text className="pointer-events-auto max-w-2xl text-center lg:text-left">
+        {/* words pass taps through to the graph behind them; only the buttons and links catch them */}
+        <div data-hero-text className="pointer-events-none max-w-2xl text-center lg:text-left">
 
           {/* Status badge */}
           <motion.div
@@ -160,7 +169,7 @@ export default function Hero() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 1 }}
-            className="mt-10 flex flex-wrap items-center justify-center gap-4 lg:justify-start"
+            className="pointer-events-auto mx-auto mt-10 flex w-fit flex-wrap items-center justify-center gap-4 lg:mx-0 lg:justify-start"
           >
             <a
               href="#projects"
@@ -186,7 +195,7 @@ export default function Hero() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.6, delay: 1.3 }}
-            className="mt-10 flex items-center justify-center gap-3 lg:justify-start"
+            className="pointer-events-auto mx-auto mt-10 flex w-fit items-center justify-center gap-3 lg:mx-0"
           >
             <span className="mr-2 text-xs text-slate-600">Find me on</span>
             {[
