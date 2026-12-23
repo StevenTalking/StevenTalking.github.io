@@ -9,6 +9,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read # to see when GitHub's default Pages build has finished
 
 concurrency:
   group: "pages"
@@ -52,6 +53,25 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     steps:
+      # GitHub's default Pages build also runs on every push and publishes the
+      # repo's raw files (the README). Whichever finishes last is what visitors
+      # see, so wait for that build on this commit to finish, then deploy over it.
+      - name: Wait for GitHub's default Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 60); do
+            state=$(gh api "repos/${{ github.repository }}/actions/runs?head_sha=${{ github.sha }}&per_page=50" \
+              --jq '[.workflow_runs[] | select(.name == "pages build and deployment") | .status]
+                    | if length == 0 then "none" elif all(. == "completed") then "done" else "running" end')
+            echo "default Pages build: $state"
+            if [ "$state" = "done" ]; then exit 0; fi
+            # it starts with the push; if none shows up within a minute, there is nothing to wait for
+            if [ "$state" = "none" ] && [ "$i" -ge 6 ]; then exit 0; fi
+            sleep 10
+          done
+          echo "default Pages build still running after 10 minutes; deploying anyway"
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
