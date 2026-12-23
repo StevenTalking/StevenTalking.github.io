@@ -4,7 +4,7 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Pause, Play, RotateCcw } from "lucide-react";
-import SectionHeading from "@/components/SectionHeading";
+import Explainers from "@/components/Explainers";
 import CodeDrawer from "@/components/CodeDrawer";
 import ShareLink from "@/components/ShareLink";
 import { useUrlNumber, useUrlParam } from "@/hooks/useUrlParam";
@@ -124,11 +124,8 @@ export default function LruLab() {
   const ratio = total ? (100 * stats.hits) / total : 0;
 
   return (
-    <section id="lru" className="relative py-20 sm:py-28">
-      <div className="relative mx-auto max-w-6xl px-6 lg:px-8">
-        <SectionHeading label="Lab" title="LRU Cache, Live" />
-
-        <p className="mx-auto mb-10 max-w-2xl text-center text-base leading-relaxed text-slate-400">
+    <div>
+        <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-400">
           A least-recently-used cache in front of 24 keys. Requests stream in on their own, or tap a key
           to request it yourself. Hits move to the front, misses push the oldest key out.
         </p>
@@ -296,16 +293,7 @@ export default function LruLab() {
           <ShareLink section="lru" params={{ workload, cache: capacity }} />
         </CodeDrawer>
 
-        <div className="mt-10 grid gap-5 md:grid-cols-3">
-          {WRITEUP.map((w) => (
-            <article key={w.name} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-5">
-              <h3 className="text-base font-semibold text-white">{w.name}</h3>
-              <p className="mt-1 font-mono text-[11px] text-cyan-400/80">{w.complexity}</p>
-              <p className="mt-3 text-sm leading-relaxed text-slate-400">{w.body}</p>
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
+        <Explainers items={WRITEUP} />
+    </div>
   );
 }

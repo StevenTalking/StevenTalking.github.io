@@ -4,7 +4,7 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Pause, Play, RotateCcw } from "lucide-react";
-import SectionHeading from "@/components/SectionHeading";
+import Explainers from "@/components/Explainers";
 import CodeDrawer from "@/components/CodeDrawer";
 import ShareLink from "@/components/ShareLink";
 import { useUrlNumber, useUrlParam } from "@/hooks/useUrlParam";
@@ -176,11 +176,8 @@ export default function LoadBalancerLab() {
   const best = view ? Math.min(...POLICIES.map((p) => view[p.id].p99).filter(Number.isFinite)) : NaN;
 
   return (
-    <section id="balancer" className="relative py-20 sm:py-28">
-      <div className="relative mx-auto max-w-6xl px-6 lg:px-8">
-        <SectionHeading label="Lab" title="Load Balancing, Live" />
-
-        <p className="mx-auto mb-10 max-w-2xl text-center text-base leading-relaxed text-slate-400">
+    <div>
+        <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-400">
           Four ways to spread the same stream of requests over 8 servers. Each bar is one server&apos;s queue.
           Turn on the slow server or push the load up, and watch whose slowest requests (p99) fall apart.
         </p>
@@ -321,16 +318,7 @@ export default function LoadBalancerLab() {
           <ShareLink section="balancer" params={{ "lb-load": load, "lb-slow": slow ? 1 : 0 }} />
         </CodeDrawer>
 
-        <div className="mt-10 grid gap-5 md:grid-cols-3">
-          {WRITEUP.map((w) => (
-            <article key={w.name} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-5">
-              <h3 className="text-lg font-semibold text-white">{w.name}</h3>
-              <p className="mt-1 font-mono text-xs text-cyan-400">{w.complexity}</p>
-              <p className="mt-3 text-sm leading-relaxed text-slate-400">{w.body}</p>
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
+        <Explainers items={WRITEUP} />
+    </div>
   );
 }

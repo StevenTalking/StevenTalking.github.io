@@ -2,9 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronRight, Link2, MousePointerClick, Pause, Play, Shuffle } from "lucide-react";
+import { Ban, Check, ChevronRight, Link2, MousePointerClick, Pause, Play, Shuffle } from "lucide-react";
 import {
   buildGraph,
+  closeEdgesCrossing,
+  reopenEdges,
+  type ClosedEdge,
   createBidirectional,
   createSearch,
   runToEnd,
@@ -127,7 +130,19 @@ function makeSprite(rgb: string, size = 64) {
 export default function PathfindingBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
-  const control = useRef({ paused: false, newRoute: () => {}, step: () => {}, routeLink: (): string => "" });
+  const control = useRef({
+    paused: false,
+    newRoute: () => {},
+    step: () => {},
+    routeLink: (): string => "",
+    reopenRoads: () => {},
+    roadMode: false,
+  });
+  const strokeRef = useRef<SVGPathElement>(null);
+  // roadblocks: how many roads are closed, whether touch drags draw them, and a short note after a drag
+  const [roads, setRoads] = useState(0);
+  const [roadMode, setRoadMode] = useState(false);
+  const [roadNote, setRoadNote] = useState("");
   const [copied, setCopied] = useState(false);
   const togglePauseRef = useRef(() => {});
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -181,6 +196,7 @@ export default function PathfindingBackground() {
     let running = false;
     let onScreen = true;
     let staticMode = false;
+    let closed: ClosedEdge[] = [];
     let forceMotion = false; // the visitor pressed Play despite a reduce-motion setting
     let ready = false;
 
@@ -256,7 +272,15 @@ export default function PathfindingBackground() {
       const n = Math.round(Math.min(540, Math.max(140, (W * (H - navH)) / 2500)));
       G = buildGraph(n, { x: -10, y: navH, w: W + 20, h: H - navH + 10 }, rand, 4, congestion);
 
-      // static layer: congestion haze, hairline edges tinted by their cost, quiet nodes
+      closed = [];
+      setRoads(0);
+      drawStatic();
+      trail = layer();
+      tctx = trail.getContext("2d")!;
+    }
+
+    // static layer: congestion haze, hairline edges tinted by their cost, quiet nodes, closed roads
+    function drawStatic() {
       staticLayer = layer();
       const s = staticLayer.getContext("2d")!;
       for (const b of blobs) {
@@ -285,8 +309,29 @@ export default function PathfindingBackground() {
         s.arc(G.x[u], G.y[u], 1.2, 0, Math.PI * 2);
         s.fill();
       }
-      trail = layer();
-      tctx = trail.getContext("2d")!;
+      // closed roads: a dashed red line with a bar across its middle
+      s.lineWidth = 1.4;
+      for (const { a, b } of closed) {
+        s.strokeStyle = "rgba(251,113,133,0.8)";
+        s.setLineDash([3, 4]);
+        s.beginPath();
+        s.moveTo(G.x[a], G.y[a]);
+        s.lineTo(G.x[b], G.y[b]);
+        s.stroke();
+        s.setLineDash([]);
+        const mx = (G.x[a] + G.x[b]) / 2;
+        const my = (G.y[a] + G.y[b]) / 2;
+        const len = Math.hypot(G.x[b] - G.x[a], G.y[b] - G.y[a]) || 1;
+        const nx = (-(G.y[b] - G.y[a]) / len) * 5;
+        const ny = ((G.x[b] - G.x[a]) / len) * 5;
+        s.strokeStyle = "#fb7185";
+        s.lineWidth = 2.2;
+        s.beginPath();
+        s.moveTo(mx - nx, my - ny);
+        s.lineTo(mx + nx, my + ny);
+        s.stroke();
+        s.lineWidth = 1.4;
+      }
     }
 
     // Endpoints sit off the words, the nav and the panel, on opposite sides of
@@ -771,6 +816,81 @@ export default function PathfindingBackground() {
     canvas.addEventListener("click", onClick);
     canvas.addEventListener("mousemove", onMove);
     canvas.addEventListener("mouseleave", onLeave);
+
+    // Roadblocks: drag across roads to close them, and every search reroutes.
+    // A mouse can drag any time; a finger only in "close roads" mode, so the
+    // page still scrolls normally on phones.
+    let drag: { pts: [number, number][]; drawing: boolean; id: number } | null = null;
+    let swallowClick = false;
+    const showStroke = (pts: [number, number][]) => {
+      strokeRef.current?.setAttribute("d", pts.length > 1 ? `M${pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("L")}` : "");
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (!ready || e.button > 0) return;
+      if (e.pointerType === "touch" && !control.current.roadMode) return;
+      const [x, y] = toLocal(e);
+      drag = { pts: [[x, y]], drawing: false, id: e.pointerId };
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const [x, y] = toLocal(e);
+      const [x0, y0] = drag.pts[0];
+      if (!drag.drawing && Math.hypot(x - x0, y - y0) > 10) {
+        drag.drawing = true;
+        canvas.setPointerCapture?.(e.pointerId);
+        canvas.style.cursor = "crosshair";
+      }
+      if (drag.drawing) {
+        const [lx, ly] = drag.pts[drag.pts.length - 1];
+        if (Math.hypot(x - lx, y - ly) > 3) drag.pts.push([x, y]);
+        showStroke(drag.pts);
+      }
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag;
+      drag = null;
+      canvas.style.cursor = "";
+      showStroke([]);
+      if (!d.drawing) return;
+      swallowClick = true;
+      window.setTimeout(() => (swallowClick = false), 0);
+      const shut: ClosedEdge[] = [];
+      for (let i = 1; i < d.pts.length; i++) {
+        const [x1, y1] = d.pts[i - 1];
+        const [x2, y2] = d.pts[i];
+        shut.push(...closeEdgesCrossing(G, x1, y1, x2, y2));
+      }
+      if (!shut.length) return;
+      if (G.comp[source] !== G.comp[target]) {
+        // never strand the route: that stroke stays open
+        reopenEdges(G, shut);
+        setRoadNote("That would cut the start off from the goal, so those roads stay open.");
+        return;
+      }
+      closed.push(...shut);
+      setRoads(closed.length);
+      setRoadNote(`Closed ${shut.length} road${shut.length === 1 ? "" : "s"}. Every search reroutes around ${shut.length === 1 ? "it" : "them"}.`);
+      drawStatic();
+      setRoute(source, target, performance.now());
+    };
+    const onClickCapture = (e: MouseEvent) => {
+      if (swallowClick) e.stopImmediatePropagation();
+    };
+    canvas.addEventListener("click", onClickCapture, true);
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerUp);
+    control.current.reopenRoads = () => {
+      if (!ready || !closed.length) return;
+      reopenEdges(G, closed);
+      closed = [];
+      setRoads(0);
+      setRoadNote("");
+      drawStatic();
+      setRoute(source, target, performance.now());
+    };
     // when paused, the right arrow key steps the search
     const onKey = (e: KeyboardEvent) => {
       if (!control.current.paused || e.key !== "ArrowRight") return;
@@ -886,6 +1006,11 @@ export default function PathfindingBackground() {
       window.removeEventListener("hero-copy-link", onCopyLink);
       window.removeEventListener("keydown", onKey);
       canvas.removeEventListener("click", onClick);
+      canvas.removeEventListener("click", onClickCapture, true);
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerup", onPointerUp);
+      canvas.removeEventListener("pointercancel", onPointerUp);
       canvas.removeEventListener("mousemove", onMove);
       canvas.removeEventListener("mouseleave", onLeave);
       window.removeEventListener("load", onLoad);
@@ -902,6 +1027,11 @@ export default function PathfindingBackground() {
   useEffect(() => {
     togglePauseRef.current = togglePause;
   });
+  // in "close roads" mode a finger drag draws a roadblock instead of scrolling the page
+  useEffect(() => {
+    control.current.roadMode = roadMode;
+    if (canvasRef.current) canvasRef.current.style.touchAction = roadMode ? "none" : "";
+  }, [roadMode]);
 
   // the slot exists only once the page is in the browser; panel is null on the server
   const captionSlot = panel && typeof document !== "undefined" ? document.getElementById("hero-caption") : null;
@@ -910,6 +1040,10 @@ export default function PathfindingBackground() {
   return (
     <div className="pointer-events-none absolute inset-0">
       <canvas ref={canvasRef} className="pointer-events-auto absolute inset-0" aria-hidden="true" />
+      {/* the roadblock being drawn */}
+      <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+        <path ref={strokeRef} fill="none" stroke="#fb7185" strokeWidth={2.5} strokeDasharray="6 5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
       {/* shade pooled behind the words; positioned from the text's real size */}
       <div ref={veilRef} className="absolute inset-0" />
       <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[rgb(3,7,18)] to-transparent" />
@@ -946,6 +1080,32 @@ export default function PathfindingBackground() {
             >
               <Play size={12} /> Your phone asks for less motion. Play the search anyway
             </button>
+          )}
+          <span className="pointer-events-auto mt-3 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              aria-pressed={roadMode}
+              onClick={() => setRoadMode(!roadMode)}
+              className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] ${
+                roadMode ? "border-rose-400/50 bg-rose-400/15 text-rose-100" : "border-white/10 text-slate-300"
+              }`}
+            >
+              <Ban size={12} /> {roadMode ? "Done closing roads" : "Close roads"}
+            </button>
+            {roads > 0 && (
+              <button
+                type="button"
+                onClick={() => control.current.reopenRoads()}
+                className="rounded-lg border border-white/10 px-3 py-1.5 text-[11px] text-slate-300"
+              >
+                Reopen {roads}
+              </button>
+            )}
+          </span>
+          {(roadMode || roadNote) && (
+            <span className="mt-2 block text-[10px] text-rose-200/90">
+              {roadNote || "Drag your finger across roads to close them. The page won't scroll on the graph until you tap Done."}
+            </span>
           )}
         </p>,
           captionSlot
@@ -1148,6 +1308,19 @@ export default function PathfindingBackground() {
                 <a href="/how-it-works/" className="ml-auto shrink-0 text-slate-400 underline decoration-white/20 underline-offset-2 hover:text-white">
                   How it works
                 </a>
+              </div>
+              <div className="mt-1.5 flex items-center gap-2 text-[10px] leading-snug text-rose-200/80">
+                <Ban size={12} className="shrink-0" />
+                <span className="min-w-0">{roadNote || "Drag across roads to close them, and every search reroutes."}</span>
+                {roads > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => control.current.reopenRoads()}
+                    className="ml-auto shrink-0 text-slate-400 underline decoration-white/20 underline-offset-2 hover:text-white"
+                  >
+                    Reopen {roads}
+                  </button>
+                )}
               </div>
             </div>
           </div>

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Minus, Plus } from "lucide-react";
-import SectionHeading from "@/components/SectionHeading";
+import Explainers from "@/components/Explainers";
 import CodeDrawer from "@/components/CodeDrawer";
 import ShareLink from "@/components/ShareLink";
 import { useUrlNumber } from "@/hooks/useUrlParam";
@@ -121,11 +121,8 @@ export default function HashRingLab() {
   const pct = (n: number) => `${((100 * n) / KEY_COUNT).toFixed(1)}%`;
 
   return (
-    <section id="hashing" className="relative py-20 sm:py-28">
-      <div className="relative mx-auto max-w-6xl px-6 lg:px-8">
-        <SectionHeading label="Lab" title="Consistent Hashing, Live" />
-
-        <p className="mx-auto mb-10 max-w-2xl text-center text-base leading-relaxed text-slate-400">
+    <div>
+        <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-400">
           {KEY_COUNT.toLocaleString("en-US")} keys spread over a hash ring. Add or remove a server
           and see how few keys move, next to what plain hash-mod-N would do.
         </p>
@@ -272,16 +269,7 @@ export default function HashRingLab() {
           <ShareLink section="hashing" params={{ servers: count, vnodes }} />
         </CodeDrawer>
 
-        <div className="mt-10 grid gap-5 md:grid-cols-3">
-          {WRITEUP.map((w) => (
-            <article key={w.name} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-5">
-              <h3 className="text-base font-semibold text-white">{w.name}</h3>
-              <p className="mt-1 font-mono text-[11px] text-cyan-400/80">{w.complexity}</p>
-              <p className="mt-3 text-sm leading-relaxed text-slate-400">{w.body}</p>
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
+        <Explainers items={WRITEUP} />
+    </div>
   );
 }

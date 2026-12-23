@@ -2,9 +2,7 @@
 
 import { useState, useEffect } from "react";
 
-const SECTIONS = ["hero", "about", "projects", "lab", "hashing", "lru", "balancer", "skills", "contact"];
-// all the Lab demos highlight the "Lab" nav link
-const ALIAS: Record<string, string> = { hashing: "lab", lru: "lab", balancer: "lab" };
+const SECTIONS = ["hero", "about", "projects", "lab", "skills", "contact"];
 
 export function useScrollSpy() {
   const [activeSection, setActiveSection] = useState("hero");
@@ -14,7 +12,7 @@ export function useScrollSpy() {
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
-            setActiveSection(ALIAS[entry.target.id] ?? entry.target.id);
+            setActiveSection(entry.target.id);
           }
         });
       },

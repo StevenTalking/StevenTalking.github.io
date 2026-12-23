@@ -5,8 +5,7 @@ import { ExternalLink } from "lucide-react";
 import { SNIPPETS } from "@/lib/snippets.generated";
 import type { CodeTab } from "@/components/CodeDrawer";
 
-const FILE = "src/lib/simulations.ts";
-const BLOB = `https://github.com/StevenTalking/StevenTalking.github.io/blob/main/${FILE}`;
+const BLOB = "https://github.com/StevenTalking/StevenTalking.github.io/blob/main/";
 
 // A deliberately small TypeScript highlighter: comments, strings, numbers,
 // keywords, types and calls. Enough to read the code, with no library to ship.
@@ -53,6 +52,7 @@ export default function CodePanel({
   const parts = tabs[tab].names.map((n) => SNIPPETS[n]);
   const from = Math.min(...parts.map((p) => p.from));
   const to = Math.max(...parts.map((p) => p.to));
+  const file = parts[0].file;
 
   return (
     <div id={panelId} className="mt-3 overflow-hidden rounded-xl border border-white/[0.08] bg-[rgb(5,9,20)]">
@@ -74,12 +74,12 @@ export default function CodePanel({
           ))}
         </div>
         <a
-          href={`${BLOB}#L${from}-L${to}`}
+          href={`${BLOB}${file}#L${from}-L${to}`}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-500 transition-colors hover:text-cyan-300"
         >
-          {FILE}:{from}–{to} <ExternalLink size={11} />
+          {file}:{from}–{to} <ExternalLink size={11} />
         </a>
       </div>
       <pre className="max-h-[440px] overflow-auto py-3 font-mono text-[12px] leading-[1.65]" role="tabpanel">

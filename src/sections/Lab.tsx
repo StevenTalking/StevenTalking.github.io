@@ -4,7 +4,7 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Pause, Play, Zap } from "lucide-react";
-import SectionHeading from "@/components/SectionHeading";
+import Explainers from "@/components/Explainers";
 import CodeDrawer from "@/components/CodeDrawer";
 import ShareLink from "@/components/ShareLink";
 import { useUrlNumber } from "@/hooks/useUrlParam";
@@ -242,13 +242,8 @@ export default function Lab() {
   }, [fire, playing]);
 
   return (
-    <section id="lab" className="relative py-28 sm:py-36">
-      <div className="pointer-events-none absolute top-0 left-1/2 h-px w-3/4 -translate-x-1/2 bg-gradient-to-r from-transparent via-white/[0.04] to-transparent" />
-
-      <div className="relative mx-auto max-w-6xl px-6 lg:px-8">
-        <SectionHeading label="Lab" title="Rate Limiters, Live" />
-
-        <p className="mx-auto mb-10 max-w-2xl text-center text-base leading-relaxed text-slate-400">
+    <div>
+        <p className="mb-5 max-w-3xl text-sm leading-relaxed text-slate-400">
           Three ways to hold a client to 5 requests per second, fed the same random traffic.
           Turn up the load or fire a burst and watch where they disagree. The code is in{" "}
           <a
@@ -351,24 +346,11 @@ export default function Lab() {
           </div>
         </motion.div>
 
-        {/* write-up */}
         <CodeDrawer id="rate-limiters" tabs={[{ label: "Fixed window", names: ["FixedWindow"] }, { label: "Sliding window log", names: ["SlidingWindowLog"] }, { label: "Token bucket", names: ["TokenBucket"] }]}>
-          <ShareLink section="lab" params={{ rate }} />
+          <ShareLink section="rate-limiter" params={{ rate }} />
         </CodeDrawer>
 
-        <div className="mt-10 grid gap-5 md:grid-cols-3">
-          {WRITEUPS.map((w) => (
-            <article
-              key={w.name}
-              className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-5"
-            >
-              <h3 className="text-base font-semibold text-white">{w.name}</h3>
-              <p className="mt-1 font-mono text-[11px] text-cyan-400/80">{w.complexity}</p>
-              <p className="mt-3 text-sm leading-relaxed text-slate-400">{w.body}</p>
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
+        <Explainers items={WRITEUPS} />
+    </div>
   );
 }

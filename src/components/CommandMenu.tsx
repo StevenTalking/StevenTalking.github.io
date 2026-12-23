@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Code2, Copy, CornerDownLeft, ExternalLink, Footprints, Hash, Link2, Mail, Pause, Search, Shuffle } from "lucide-react";
 import { SOCIAL_LINKS } from "@/lib/data";
+import { openLabTab } from "@/sections/LabSection";
 
 type Item = {
   group: "Go to" | "Show the code" | "Background" | "Links";
@@ -20,10 +21,24 @@ function scrollTo(id: string) {
   history.replaceState(null, "", `#${id}`);
 }
 
-function openCode(id: string, tab: number) {
-  window.dispatchEvent(new CustomEvent("open-code-drawer", { detail: { id, tab } }));
-  // wait a frame so the drawer is open before scrolling to it
-  requestAnimationFrame(() => scrollTo(`code-${id}`));
+function openLab(tab: string) {
+  openLabTab(tab);
+  document.getElementById("lab")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function openCode(id: string, tab: number, lab: string) {
+  openLabTab(lab);
+  // the lab's code loads when its tab opens: wait for its drawer, then open it and scroll to it
+  const started = performance.now();
+  const tryOpen = () => {
+    if (!document.getElementById(`code-${id}`)) {
+      if (performance.now() - started < 4000) requestAnimationFrame(tryOpen);
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("open-code-drawer", { detail: { id, tab } }));
+    requestAnimationFrame(() => document.getElementById(`code-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+  tryOpen();
 }
 
 /**
@@ -63,13 +78,20 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
       icon: <Hash size={15} />,
       run: () => scrollTo(id),
     });
-    const code = (label: string, id: string, tab: number, keywords = ""): Item => ({
+    const lab = (label: string, tab: string, keywords = ""): Item => ({
+      group: "Go to",
+      label,
+      keywords,
+      icon: <Hash size={15} />,
+      run: () => openLab(tab),
+    });
+    const code = (label: string, id: string, tab: number, labTab: string, keywords = "", file = "simulations.ts"): Item => ({
       group: "Show the code",
       label,
-      hint: "simulations.ts",
+      hint: file,
       keywords,
       icon: <Code2 size={15} />,
-      run: () => openCode(id, tab),
+      run: () => openCode(id, tab, labTab),
     });
     const link = (label: string, href: string, icon: React.ReactNode, keywords = ""): Item => ({
       group: "Links",
@@ -82,24 +104,33 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
       go("Home", "hero", "top hero shortest path"),
       go("About", "about"),
       go("Projects", "projects", "respot work"),
-      go("Rate limiter lab", "lab", "token bucket window demo"),
-      go("Consistent hashing lab", "hashing", "ring vnodes demo"),
-      go("LRU cache lab", "lru", "eviction zipf demo"),
-      go("Load balancer lab", "balancer", "round robin least connections two choices p99 demo"),
+      go("Lab", "lab", "demos systems"),
+      lab("Raft consensus lab", "raft", "leader election log replication distributed demo"),
+      lab("Load balancer lab", "balancer", "round robin least connections two choices p99 demo"),
+      lab("Rate limiter lab", "rate-limiter", "token bucket window demo"),
+      lab("Consistent hashing lab", "hashing", "ring vnodes sharding demo"),
+      lab("LRU cache lab", "lru", "eviction zipf caching demo"),
+      lab("Bloom filter lab", "bloom", "false positive probabilistic membership demo"),
+      lab("Search race lab", "race", "dijkstra a* shortest path compare demo"),
       go("Skills", "skills", "tools stack"),
       go("Contact", "contact", "email hire"),
-      code("Fixed window counter", "rate-limiters", 0, "rate limiter"),
-      code("Sliding window log", "rate-limiters", 1, "rate limiter"),
-      code("Token bucket", "rate-limiters", 2, "rate limiter"),
-      code("Consistent hash ring lookup", "hashing", 0, "binary search"),
-      code("FNV-1a hash", "hashing", 1),
-      code("Hash mod N", "hashing", 2, "modulo"),
-      code("LRU cache", "lru", 0, "map eviction"),
-      code("Zipf traffic sampler", "lru", 1, "skew distribution"),
-      code("Random and round-robin balancing", "balancer", 0, "load balancer"),
-      code("Least connections", "balancer", 1, "load balancer"),
-      code("Power of two choices", "balancer", 2, "load balancer p2c"),
-      code("Server pool simulation", "balancer", 3, "queue latency"),
+      code("Raft cluster", "raft", 0, "raft", "consensus election", "raft.ts"),
+      code("Fixed window counter", "rate-limiters", 0, "rate-limiter", "rate limiter"),
+      code("Sliding window log", "rate-limiters", 1, "rate-limiter", "rate limiter"),
+      code("Token bucket", "rate-limiters", 2, "rate-limiter", "rate limiter"),
+      code("Consistent hash ring lookup", "hashing", 0, "hashing", "binary search"),
+      code("FNV-1a hash", "hashing", 1, "hashing"),
+      code("Hash mod N", "hashing", 2, "hashing", "modulo"),
+      code("LRU cache", "lru", 0, "lru", "map eviction"),
+      code("Zipf traffic sampler", "lru", 1, "lru", "skew distribution"),
+      code("Random and round-robin balancing", "balancer", 0, "balancer", "load balancer"),
+      code("Least connections", "balancer", 1, "balancer", "load balancer"),
+      code("Power of two choices", "balancer", 2, "balancer", "load balancer p2c"),
+      code("Server pool simulation", "balancer", 3, "balancer", "queue latency"),
+      code("Bloom filter", "bloom", 0, "bloom", "bits hash", "bloom.ts"),
+      code("Shortest-path search (Dijkstra, A*, BFS, greedy)", "race", 0, "race", "graph", "pathfinding.ts"),
+      code("Bidirectional Dijkstra", "race", 1, "race", "graph", "pathfinding.ts"),
+      code("Binary heap priority queue", "race", 2, "race", "min heap", "pathfinding.ts"),
       {
         group: "Background",
         label: "Pick a new route",

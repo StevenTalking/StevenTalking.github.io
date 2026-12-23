@@ -421,3 +421,78 @@ export function createBidirectional(G: Graph, source: number, target: number) {
 
   return { state, step, queue, best };
 }
+
+// ─── Roadblocks ──────────────────────────────────────────────────────────────
+
+export type ClosedEdge = { a: number; b: number; w: number };
+
+/** True if segment p1-p2 crosses segment p3-p4 (touching ends count). */
+export function segmentsCross(
+  x1: number, y1: number, x2: number, y2: number,
+  x3: number, y3: number, x4: number, y4: number
+): boolean {
+  const d = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) =>
+    (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  const d1 = d(x3, y3, x4, y4, x1, y1);
+  const d2 = d(x3, y3, x4, y4, x2, y2);
+  const d3 = d(x1, y1, x2, y2, x3, y3);
+  const d4 = d(x1, y1, x2, y2, x4, y4);
+  return ((d1 > 0) !== (d2 > 0) || d1 === 0 || d2 === 0) && ((d3 > 0) !== (d4 > 0) || d3 === 0 || d4 === 0);
+}
+
+/** Recomputes connected components after edges change. */
+export function recomputeComponents(G: Graph) {
+  G.comp.fill(-1);
+  let c = 0;
+  for (let s = 0; s < G.n; s++) {
+    if (G.comp[s] !== -1) continue;
+    const q = [s];
+    G.comp[s] = c;
+    while (q.length) {
+      const u = q.pop()!;
+      for (const v of G.nbr[u]) if (G.comp[v] === -1) {
+        G.comp[v] = c;
+        q.push(v);
+      }
+    }
+    c++;
+  }
+}
+
+/**
+ * Closes every road the stroke from (x1,y1) to (x2,y2) crosses: the edges are
+ * taken out of the graph in both directions, so every search simply never
+ * sees them. Returns what it removed, so it can be put back.
+ */
+export function closeEdgesCrossing(G: Graph, x1: number, y1: number, x2: number, y2: number): ClosedEdge[] {
+  const closed: ClosedEdge[] = [];
+  for (let a = 0; a < G.n; a++) {
+    for (let i = G.nbr[a].length - 1; i >= 0; i--) {
+      const b = G.nbr[a][i];
+      if (b < a) continue; // each undirected edge once
+      if (!segmentsCross(x1, y1, x2, y2, G.x[a], G.y[a], G.x[b], G.y[b])) continue;
+      closed.push({ a, b, w: G.w[a][i] });
+      G.nbr[a].splice(i, 1);
+      G.w[a].splice(i, 1);
+      const j = G.nbr[b].indexOf(a);
+      if (j !== -1) {
+        G.nbr[b].splice(j, 1);
+        G.w[b].splice(j, 1);
+      }
+    }
+  }
+  if (closed.length) recomputeComponents(G);
+  return closed;
+}
+
+/** Puts closed roads back. */
+export function reopenEdges(G: Graph, edges: ClosedEdge[]) {
+  for (const { a, b, w } of edges) {
+    if (G.nbr[a].includes(b)) continue;
+    G.nbr[a].push(b);
+    G.w[a].push(w);
+    G.nbr[b].push(a);
+    G.w[b].push(w);
+  }
+  if (edges.length) recomputeComponents(G);
+}
