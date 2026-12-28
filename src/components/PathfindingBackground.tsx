@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Ban, Check, ChevronRight, Link2, MousePointerClick, Pause, Play, Shuffle } from "lucide-react";
+import { Pause, Play, Shuffle } from "lucide-react";
 import {
   buildGraph,
   closeEdgesCrossing,
@@ -24,28 +24,22 @@ import { mulberry32 } from "@/lib/simulations";
 // route bends around the warm zones. Each route is solved five times: BFS,
 // Dijkstra, bidirectional Dijkstra, A* and greedy best-first. Every lit edge is
 // a node the algorithm actually settled, in the order it settled it. BFS and
-// greedy are fast but blind to cost, so their route is drawn in rose over a
-// faint trace of the true best route.
+// greedy are fast but blind to cost, so their route is drawn dimmer over a
+// dashed trace of the true best route. Two colours only: cyan for the search, amber for the route.
 
 const ORDER: Algorithm[] = ["bfs", "dijkstra", "bidirectional", "astar", "greedy"];
 const OPTIMAL: Record<Algorithm, boolean> = { bfs: false, dijkstra: true, bidirectional: true, astar: true, greedy: false };
-const SETTLE_PER_SEC = 150;
-const PATH_MS = 900;
-const HOLD_MS = 1800;
-const FADE_MS = 800;
+const SETTLE_PER_SEC = 90;
+const PATH_MS = 1500;
+const HOLD_MS = 2600;
+const FADE_MS = 1200;
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const ALGO_LABEL: Record<Algorithm, string> = {
   bfs: "Breadth-first search",
   greedy: "Greedy best-first",
   dijkstra: "Dijkstra",
   bidirectional: "Bidirectional Dijkstra",
   astar: "A* search",
-};
-const ALGO_LINE: Record<Algorithm, string> = {
-  bfs: "Expands one hop at a time and ignores traffic, so it finds the fewest links, not the cheapest route.",
-  greedy: "Always steps toward whatever looks closest to the target. Very few nodes, but traffic fools it.",
-  dijkstra: "Grows outward from the start, always settling the cheapest node next.",
-  bidirectional: "Searches from both ends at once and stops when the two frontiers can't beat the best meeting point.",
-  astar: "Adds a straight-line estimate to the target. It never overshoots, so the path is still optimal.",
 };
 
 type Phase = "search" | "path" | "hold" | "fade";
@@ -69,40 +63,19 @@ type Panel = {
   picking: "start" | "goal" | null;
 };
 // what the priority-queue key means for each search
-const KEY_LABEL: Record<Algorithm, string> = {
-  bfs: "hops from start",
-  dijkstra: "cost from start",
-  bidirectional: "cost from its end",
-  astar: "cost + straight line to goal",
-  greedy: "straight line to goal",
-};
 const QUEUE_SIZE = 6;
-const ALGO_SHORT: Record<Algorithm, string> = {
-  bfs: "BFS",
-  dijkstra: "Dijkstra",
-  bidirectional: "Bidirectional",
-  astar: "A*",
-  greedy: "Greedy",
-};
-const ALGO_BAR: Record<Algorithm, string> = {
-  bfs: "#64748b",
-  dijkstra: "#22d3ee",
-  bidirectional: "#a78bfa",
-  astar: "#fbbf24",
-  greedy: "#fb7185",
-};
 
 // forward search: indigo → cyan → mint by cost from the source
 const FWD: [number, number, number][] = [
-  [99, 102, 241],
   [34, 211, 238],
-  [94, 234, 212],
+  [56, 189, 248],
+  [103, 232, 249],
 ];
 // backward search (bidirectional, from the target): violet → orchid
 const BWD: [number, number, number][] = [
-  [139, 92, 246],
-  [192, 132, 252],
-  [240, 171, 252],
+  [56, 189, 248],
+  [125, 211, 252],
+  [165, 243, 252],
 ];
 function ramp(stops: [number, number, number][], t: number, a: number) {
   const x = Math.min(Math.max(t, 0), 1) * (stops.length - 1);
@@ -127,6 +100,24 @@ function makeSprite(rgb: string, size = 64) {
   return c;
 }
 
+/** One plain sentence about what the background is doing right now. */
+function heroCaption(p: Panel): string {
+  if (p.picking === "goal") return "Now pick where the route should end.";
+  const name = ALGO_LABEL[p.algo];
+  if (p.running) return `Live: ${name} searching for the fastest route across this map, ${p.explored} stops checked so far.`;
+  const bfs = p.scores.bfs;
+  if (!OPTIMAL[p.algo]) {
+    const more = Math.round(100 * (p.extra[p.algo] ?? 0));
+    return more >= 1
+      ? `${name} finished after ${p.explored} stops, but its route is ${more}% slower than the best one (dashed).`
+      : `${name} finished after ${p.explored} stops and happened to find the best route.`;
+  }
+  const ratio = bfs && p.explored ? bfs / p.explored : 1;
+  return ratio >= 1.3 && p.algo !== "bfs"
+    ? `${name} found the fastest route, checking ${ratio.toFixed(1)}× fewer stops than a plain search.`
+    : `${name} found the fastest route after checking ${p.explored} stops.`;
+}
+
 export default function PathfindingBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
@@ -140,10 +131,9 @@ export default function PathfindingBackground() {
   });
   const strokeRef = useRef<SVGPathElement>(null);
   // roadblocks: how many roads are closed, whether touch drags draw them, and a short note after a drag
-  const [roads, setRoads] = useState(0);
-  const [roadMode, setRoadMode] = useState(false);
-  const [roadNote, setRoadNote] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [, setRoads] = useState(0);
+  const [roadMode] = useState(false); // touch drags no longer draw roadblocks; mouse drags still do
+  const [, setRoadNote] = useState("");
   const togglePauseRef = useRef(() => {});
   const [panel, setPanel] = useState<Panel | null>(null);
   const [paused, setPaused] = useState(false);
@@ -158,8 +148,16 @@ export default function PathfindingBackground() {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const rand = mulberry32(20261221);
     const glowCyan = makeSprite("34,211,238");
-    const glowViolet = makeSprite("167,139,250");
+    const glowViolet = makeSprite("125,211,252");
     const glowAmber = makeSprite("251,191,36");
+    // a unit circle, stretched over the text block each frame, that erases most of the graph under the words
+    const textClear = (() => {
+      const g = canvas!.getContext("2d")!.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, "rgba(0,0,0,0.9)");
+      g.addColorStop(0.6, "rgba(0,0,0,0.75)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      return g;
+    })();
 
     let W = 0;
     let H = 0;
@@ -232,7 +230,7 @@ export default function PathfindingBackground() {
       if (p && sec && p.clientWidth > 0) {
         // the panel may not be filled in yet, so reserve its usual height
         const r = p.getBoundingClientRect();
-        const h = Math.max(r.height, 330);
+        const h = Math.max(r.height, 90);
         panelBox = new DOMRect(r.left - sec.left, r.bottom - sec.top - h, r.width, h);
       } else panelBox = null;
       // a soft pool of shade behind the words, so the name reads over the graph
@@ -285,9 +283,9 @@ export default function PathfindingBackground() {
       const s = staticLayer.getContext("2d")!;
       for (const b of blobs) {
         const g = s.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 1.3);
-        g.addColorStop(0, `rgba(244,114,182,${(0.075 * b.k).toFixed(3)})`);
-        g.addColorStop(0.5, `rgba(251,146,60,${(0.035 * b.k).toFixed(3)})`);
-        g.addColorStop(1, "rgba(251,146,60,0)");
+        g.addColorStop(0, `rgba(251,191,36,${(0.03 * b.k).toFixed(3)})`);
+        g.addColorStop(0.5, `rgba(251,191,36,${(0.012 * b.k).toFixed(3)})`);
+        g.addColorStop(1, "rgba(251,191,36,0)");
         s.fillStyle = g;
         s.fillRect(b.x - b.r * 1.3, b.y - b.r * 1.3, b.r * 2.6, b.r * 2.6);
       }
@@ -297,16 +295,16 @@ export default function PathfindingBackground() {
           const v = G.nbr[u][i];
           if (v < u) continue;
           const c = congestion((G.x[u] + G.x[v]) / 2, (G.y[u] + G.y[v]) / 2) - 1; // 0..2
-          s.strokeStyle = c > 0.25 ? `rgba(251,146,60,${(0.05 + 0.05 * c).toFixed(3)})` : "rgba(148,163,184,0.08)";
+          s.strokeStyle = c > 0.25 ? `rgba(251,191,36,${(0.03 + 0.025 * c).toFixed(3)})` : "rgba(148,163,184,0.045)";
           s.beginPath();
           s.moveTo(G.x[u], G.y[u]);
           s.lineTo(G.x[v], G.y[v]);
           s.stroke();
         }
-      s.fillStyle = "rgba(203,213,225,0.3)";
+      s.fillStyle = "rgba(203,213,225,0.16)";
       for (let u = 0; u < G.n; u++) {
         s.beginPath();
-        s.arc(G.x[u], G.y[u], 1.2, 0, Math.PI * 2);
+        s.arc(G.x[u], G.y[u], 1, 0, Math.PI * 2);
         s.fill();
       }
       // closed roads: a dashed red line with a bar across its middle
@@ -334,8 +332,8 @@ export default function PathfindingBackground() {
       }
     }
 
-    // Endpoints sit off the words, the nav and the panel, on opposite sides of
-    // the text block, so the route has to cross behind the name.
+    // Endpoints sit off the words, the nav and the caption, and the route keeps clear of the name,
+    // so the story plays out where it can be seen. On wide screens it stays right of the text.
     function pickPair() {
       const pad = 28;
       const top = H * (isPhone() ? 0.12 : 0.2);
@@ -374,9 +372,15 @@ export default function PathfindingBackground() {
         const gr = runToEnd(G, a, b, "greedy").cost;
         return bfs > dj.cost * 1.04 && gr > dj.cost * 1.04 ? 2 : 1;
       };
-      const zone: number[] = [];
+      const right = textBox.x + textBox.w + 40;
+      let zone: number[] = [];
       for (let v = 0; v < G.n; v++) if (!blocked(v)) zone.push(v);
-      const want = Math.min(W, H) * (isPhone() ? 0.6 : 0.7);
+      if (!isPhone()) {
+        const side = zone.filter((v) => G.x[v] > right);
+        if (side.length >= 40) zone = side;
+      }
+      const regionW = !isPhone() && zone.every((v) => G.x[v] > right) ? W - right : W;
+      const want = Math.min(regionW, H) * (isPhone() ? 0.6 : 0.75);
       let best: [number, number, number] = [zone[0], zone[zone.length - 1], -1];
       let fallback: [number, number] | null = null;
       let checks = 0;
@@ -385,9 +389,9 @@ export default function PathfindingBackground() {
         const b = zone[Math.floor(rand() * zone.length)];
         if (a === b || G.comp[a] !== G.comp[b]) continue;
         const d = Math.hypot(G.x[a] - G.x[b], G.y[a] - G.y[b]);
-        const score = d + (crossesName(a, b) ? W : 0); // strongly prefer crossing behind the name
+        const score = d - (crossesName(a, b) ? W : 0); // strongly prefer routes that stay off the name
         if (score <= best[2]) continue;
-        if (d >= want && score >= W && checks < (isPhone() ? 3 : 12)) {
+        if (d >= want && score > 0 && checks < (isPhone() ? 3 : 12)) {
           checks++;
           const level = textbook(a, b);
           if (level === 1 && !fallback) fallback = [a, b];
@@ -412,21 +416,21 @@ export default function PathfindingBackground() {
       const t = cost / scale;
       const color = (a: number) => ramp(back ? BWD : FWD, t, a);
       if (p !== -1) {
-        tctx.strokeStyle = color(0.85);
-        tctx.lineWidth = 1.4;
+        tctx.strokeStyle = color(0.3);
+        tctx.lineWidth = 1.1;
         tctx.beginPath();
         tctx.moveTo(G.x[p], G.y[p]);
         tctx.lineTo(G.x[u], G.y[u]);
         tctx.stroke();
       }
       tctx.globalCompositeOperation = "lighter";
-      tctx.globalAlpha = 0.5;
-      tctx.drawImage(back ? glowViolet : glowCyan, G.x[u] - 9, G.y[u] - 9, 18, 18);
+      tctx.globalAlpha = 0.16;
+      tctx.drawImage(back ? glowViolet : glowCyan, G.x[u] - 8, G.y[u] - 8, 16, 16);
       tctx.globalAlpha = 1;
       tctx.globalCompositeOperation = "source-over";
-      tctx.fillStyle = color(1);
+      tctx.fillStyle = color(0.55);
       tctx.beginPath();
-      tctx.arc(G.x[u], G.y[u], 1.9, 0, Math.PI * 2);
+      tctx.arc(G.x[u], G.y[u], 1.3, 0, Math.PI * 2);
       tctx.fill();
     }
 
@@ -463,7 +467,7 @@ export default function PathfindingBackground() {
     function drawGhost() {
       if (optPath.length < 2) return;
       ctx!.setLineDash([4, 6]);
-      ctx!.strokeStyle = "rgba(253,230,138,0.45)";
+      ctx!.strokeStyle = "rgba(253,230,138,0.55)";
       ctx!.lineWidth = 1.4;
       ctx!.beginPath();
       ctx!.moveTo(G.x[optPath[0]], G.y[optPath[0]]);
@@ -488,18 +492,17 @@ export default function PathfindingBackground() {
       ctx!.lineCap = "round";
       ctx!.lineJoin = "round";
       ctx!.globalCompositeOperation = "lighter";
-      trace();
-      ctx!.strokeStyle = good ? "rgba(251,191,36,0.14)" : "rgba(251,113,133,0.14)";
-      ctx!.lineWidth = 10;
-      ctx!.stroke();
-      trace();
-      ctx!.strokeStyle = good ? "rgba(251,146,60,0.35)" : "rgba(244,63,94,0.35)";
-      ctx!.lineWidth = 4;
-      ctx!.stroke();
+      const k = good ? 1 : 0.45;
+      for (const [w, a] of [[22, 0.05], [12, 0.1], [5, 0.28]] as const) {
+        trace();
+        ctx!.strokeStyle = `rgba(251,191,36,${(a * k).toFixed(3)})`;
+        ctx!.lineWidth = w;
+        ctx!.stroke();
+      }
       ctx!.globalCompositeOperation = "source-over";
       trace();
-      ctx!.strokeStyle = good ? "#fde68a" : "#fda4af";
-      ctx!.lineWidth = 1.7;
+      ctx!.strokeStyle = good ? "#fef3c7" : "rgba(253,230,138,0.6)";
+      ctx!.lineWidth = good ? 2 : 1.4;
       ctx!.stroke();
     }
 
@@ -528,13 +531,19 @@ export default function PathfindingBackground() {
       ctx!.drawImage(trail, 0, 0, W, H);
       // frontier: reached but not yet settled
       if (phase === "search") {
-        ctx!.fillStyle = "rgba(255,255,255,0.85)";
         const gB = st.gB;
+        ctx!.globalCompositeOperation = "lighter";
+        for (let v = 0; v < G.n; v++) {
+          if (st.settledAt[v] !== -1) continue;
+          if (st.g[v] < Infinity || (gB && gB[v] < Infinity)) ctx!.drawImage(glowCyan, G.x[v] - 10, G.y[v] - 10, 20, 20);
+        }
+        ctx!.globalCompositeOperation = "source-over";
+        ctx!.fillStyle = "rgba(236,254,255,0.95)";
         for (let v = 0; v < G.n; v++) {
           if (st.settledAt[v] !== -1) continue;
           if (st.g[v] < Infinity || (gB && gB[v] < Infinity)) {
             ctx!.beginPath();
-            ctx!.arc(G.x[v], G.y[v], 2.1, 0, Math.PI * 2);
+            ctx!.arc(G.x[v], G.y[v], 1.6, 0, Math.PI * 2);
             ctx!.fill();
           }
         }
@@ -554,7 +563,18 @@ export default function PathfindingBackground() {
         drawMarker(source, "start", now, false);
         drawMarker(target, "goal", now, phase === "search");
       }
-      if (control.current.paused && phase === "search") drawQueue();
+      // phones: the words fill the screen, so only the name and its line are cleared
+      const clear = isPhone() ? { x: nameBox.x, y: nameBox.y - 10, w: nameBox.w, h: nameBox.h + 70 } : textBox;
+      if (clear.w > 0) {
+        const cx = clear.x + clear.w / 2;
+        const cy = clear.y + clear.h / 2;
+        ctx!.setTransform(dpr * clear.w * 0.62, 0, 0, dpr * clear.h * 0.7, dpr * cx, dpr * cy);
+        ctx!.globalCompositeOperation = "destination-out";
+        ctx!.fillStyle = textClear;
+        ctx!.fillRect(-1, -1, 2, 2);
+        ctx!.globalCompositeOperation = "source-over";
+        ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
       if (hover !== -1 && !staticMode) {
         ctx!.strokeStyle = picking === "goal" ? "rgba(251,191,36,0.9)" : "rgba(103,232,249,0.9)";
         ctx!.lineWidth = 1.2;
@@ -563,33 +583,6 @@ export default function PathfindingBackground() {
         ctx!.arc(G.x[hover], G.y[hover], 9, 0, Math.PI * 2);
         ctx!.stroke();
         ctx!.setLineDash([]);
-      }
-    }
-
-    // Step-through mode: number the next few queued nodes on the graph, to match the panel.
-    function drawQueue() {
-      const q = run.queue(QUEUE_SIZE);
-      ctx!.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
-      ctx!.textAlign = "center";
-      ctx!.textBaseline = "middle";
-      for (let i = q.length - 1; i >= 0; i--) {
-        const { id, side } = q[i];
-        const x = G.x[id];
-        const y = G.y[id];
-        const first = i === 0;
-        ctx!.fillStyle = first ? "#fbbf24" : side === 2 ? "rgba(167,139,250,0.9)" : "rgba(34,211,238,0.85)";
-        ctx!.beginPath();
-        ctx!.arc(x, y, first ? 8 : 6.5, 0, Math.PI * 2);
-        ctx!.fill();
-        ctx!.fillStyle = "#030712";
-        ctx!.fillText(String(i + 1), x, y + 0.5);
-      }
-      if (lastSettled) {
-        ctx!.strokeStyle = "rgba(255,255,255,0.8)";
-        ctx!.lineWidth = 1.5;
-        ctx!.beginPath();
-        ctx!.arc(G.x[lastSettled.id], G.y[lastSettled.id], 10, 0, Math.PI * 2);
-        ctx!.stroke();
       }
     }
 
@@ -662,19 +655,19 @@ export default function PathfindingBackground() {
         if (st.done) finishRun(now);
         compose(now, 1, 0, -1);
       } else if (phase === "path") {
-        compose(now, 1, Math.min(t / PATH_MS, 1), -1);
+        compose(now, 1, ease(Math.min(t / PATH_MS, 1)), -1);
         if (t >= PATH_MS) {
           phase = "hold";
           phaseStart = now;
         }
       } else if (phase === "hold") {
-        compose(now, 1, 1, (t % 1400) / 1400);
+        compose(now, 1, 1, ease((t % 2000) / 2000));
         if (t >= HOLD_MS) {
           phase = "fade";
           phaseStart = now;
         }
       } else {
-        const a = 1 - Math.min(t / FADE_MS, 1);
+        const a = 1 - ease(Math.min(t / FADE_MS, 1));
         compose(now, a, a > 0 ? 1 : 0, -1);
         if (t >= FADE_MS) {
           if (algoIndex < ORDER.length - 1) startRun(algoIndex + 1, now);
@@ -1035,7 +1028,7 @@ export default function PathfindingBackground() {
 
   // the slot exists only once the page is in the browser; panel is null on the server
   const captionSlot = panel && typeof document !== "undefined" ? document.getElementById("hero-caption") : null;
-  const maxScore = panel ? Math.max(1, ...Object.values(panel.scores).map((v) => v ?? 0)) : 1;
+  const caption = panel ? heroCaption(panel) : "";
 
   return (
     <div className="pointer-events-none absolute inset-0">
@@ -1048,280 +1041,53 @@ export default function PathfindingBackground() {
       <div ref={veilRef} className="absolute inset-0" />
       <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[rgb(3,7,18)] to-transparent" />
 
-      {/* small screens: a short note on what the background is, placed in the hero's own flow
-          (under the social links) so it can never sit on top of the buttons */}
+      {/* small screens: the one-line caption sits in the hero's own flow, under the social links */}
       {captionSlot && panel &&
         createPortal(
-        <p className="text-center font-mono text-[10px] leading-relaxed text-slate-400">
-          {panel.scores.dijkstra !== undefined && panel.scores.astar !== undefined && panel.scores.bidirectional !== undefined ? (
-            <>
-              Behind this page: a real shortest-path search over {panel.nodes} nodes with congestion. Same best route, found by
-              Dijkstra in {panel.scores.dijkstra} steps, from both ends in {panel.scores.bidirectional}, by A* in{" "}
-              {panel.scores.astar}.
-              {panel.scores.greedy !== undefined && (panel.extra.greedy ?? 0) >= 0.005 && (
-                <> Greedy search takes {panel.scores.greedy} but pays {Math.round(100 * (panel.extra.greedy ?? 0))}% more.</>
-              )}
-            </>
-          ) : (
-            <>
-              Behind this page: a live shortest-path search over {panel.nodes} nodes with congestion. Now running:{" "}
-              <span className="text-slate-300">{ALGO_LABEL[panel.algo]}</span>, {panel.explored} nodes settled.
-            </>
-          )}
-          {" "}
-          <span className="text-cyan-300/80">
-            {panel.picking === "goal" ? "Now tap where the route should end." : "Tap two dots to pick your own route."}
-          </span>
-          {!animated && (
-            <button
-              type="button"
-              onClick={() => window.dispatchEvent(new Event("hero-play-motion"))}
-              className="pointer-events-auto mx-auto mt-3 flex items-center gap-1.5 rounded-lg border border-cyan-400/30 px-3 py-1.5 text-[11px] text-cyan-300"
-            >
-              <Play size={12} /> Your phone asks for less motion. Play the search anyway
-            </button>
-          )}
-          <span className="pointer-events-auto mt-3 flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              aria-pressed={roadMode}
-              onClick={() => setRoadMode(!roadMode)}
-              className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] ${
-                roadMode ? "border-rose-400/50 bg-rose-400/15 text-rose-100" : "border-white/10 text-slate-300"
-              }`}
-            >
-              <Ban size={12} /> {roadMode ? "Done closing roads" : "Close roads"}
-            </button>
-            {roads > 0 && (
+          <div className="text-center">
+            <p className="text-xs leading-relaxed text-slate-300" aria-live="polite">
+              <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-300 align-middle" />
+              {caption}
+            </p>
+            {!animated && (
               <button
                 type="button"
-                onClick={() => control.current.reopenRoads()}
-                className="rounded-lg border border-white/10 px-3 py-1.5 text-[11px] text-slate-300"
+                onClick={() => window.dispatchEvent(new Event("hero-play-motion"))}
+                className="pointer-events-auto mx-auto mt-3 flex items-center gap-1.5 rounded-lg border border-cyan-400/30 px-3 py-1.5 text-[11px] text-cyan-300"
               >
-                Reopen {roads}
+                <Play size={12} /> Your phone asks for less motion. Play the search anyway
               </button>
             )}
-          </span>
-          {(roadMode || roadNote) && (
-            <span className="mt-2 block text-[10px] text-rose-200/90">
-              {roadNote || "Drag your finger across roads to close them. The page won't scroll on the graph until you tap Done."}
-            </span>
-          )}
-        </p>,
+            <a href="#race" className="pointer-events-auto mt-2 inline-block font-mono text-[10px] text-cyan-300/80 underline decoration-cyan-300/30 underline-offset-2">
+              Compare all five searches in the Lab
+            </a>
+          </div>,
           captionSlot
         )}
 
-      {/* what is running, with real numbers */}
-      <div data-hero-panel className="pointer-events-auto absolute bottom-[8%] right-[3%] hidden w-[340px] lg:block">
+      {/* large screens: the same caption as a small card in the corner */}
+      <div data-hero-panel className="pointer-events-auto absolute bottom-[9%] right-[3%] hidden w-[360px] lg:block">
         {panel && (
-          <div
-            className="rounded-2xl border border-white/[0.08] p-4 font-mono shadow-2xl"
-            style={{ background: "rgba(3,7,18,0.74)", backdropFilter: "blur(14px)" }}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-slate-400">
-                <span className="relative flex h-2 w-2">
-                  {animated && !paused && (
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-300 opacity-60" />
-                  )}
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-300" />
-                </span>
-                {animated ? (paused ? "Step mode" : "Live · shortest path") : "Result · shortest path"}
-              </div>
-              <div className="flex gap-1">
-                {animated && paused && (
-                  <button
-                    type="button"
-                    onClick={() => control.current.step()}
-                    className="flex items-center gap-1 rounded-md border border-amber-300/30 px-2 py-1 text-[10px] uppercase tracking-widest text-amber-200 transition-colors hover:bg-amber-300/10"
-                    aria-label="Step: settle the next node"
-                    aria-keyshortcuts="ArrowRight"
-                  >
-                    Step <ChevronRight size={12} />
-                  </button>
-                )}
-                {!animated && (
-                  <button
-                    type="button"
-                    onClick={() => window.dispatchEvent(new Event("hero-play-motion"))}
-                    className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white"
-                    aria-label="Play the search (shown still because your device asks for less motion)"
-                    title="Play the search"
-                  >
-                    <Play size={13} />
-                  </button>
-                )}
-                {animated && (
-                  <button
-                    type="button"
-                    onClick={togglePause}
-                    className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white"
-                    aria-label={paused ? "Resume the background search" : "Pause and step through the search"}
-                  >
-                    {paused ? <Play size={13} /> : <Pause size={13} />}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const url = control.current.routeLink();
-                    if (!url) return;
-                    try {
-                      await navigator.clipboard.writeText(url);
-                    } catch {
-                      window.history.replaceState(null, "", url);
-                    }
-                    setCopied(true);
-                    window.setTimeout(() => setCopied(false), 1600);
-                  }}
-                  className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white"
-                  aria-label={copied ? "Link copied" : "Copy a link to this route"}
-                  title={copied ? "Link copied" : "Copy a link to this route"}
-                >
-                  {copied ? <Check size={13} className="text-emerald-300" /> : <Link2 size={13} />}
+          <div className="rounded-2xl border border-white/[0.07] px-4 py-3" style={{ background: "rgba(3,7,18,0.6)", backdropFilter: "blur(12px)" }}>
+            <p className="text-sm leading-relaxed text-slate-200" aria-live="polite">
+              <span className="relative mr-2 inline-flex h-2 w-2 align-middle">
+                {animated && !paused && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-300 opacity-60" />}
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-300" />
+              </span>
+              {caption}
+            </p>
+            <div className="mt-2 flex items-center gap-3 font-mono text-[10px] text-slate-500">
+              {animated && (
+                <button type="button" onClick={() => togglePauseRef.current()} className="flex items-center gap-1 hover:text-white">
+                  {paused ? <Play size={11} /> : <Pause size={11} />} {paused ? "Play" : "Pause"}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => control.current.newRoute()}
-                  className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white"
-                  aria-label="Pick a new route"
-                >
-                  <Shuffle size={13} />
-                </button>
-              </div>
-            </div>
-
-            <div className="mt-3 text-[15px] font-semibold text-white">{ALGO_LABEL[panel.algo]}</div>
-            <div className="mt-0.5 font-sans text-[12px] leading-snug text-slate-400">{ALGO_LINE[panel.algo]}</div>
-
-            {/* step-through mode: the priority queue, numbered to match the graph */}
-            {paused && panel.running && (
-              <div className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.02] p-2.5">
-                <div className="flex items-baseline justify-between text-[10px] uppercase tracking-widest text-slate-500">
-                  <span>Priority queue</span>
-                  <span className="normal-case tracking-normal">key = {KEY_LABEL[panel.algo]}</span>
-                </div>
-                <ol className="mt-1.5 space-y-0.5 text-[11px] tabular-nums">
-                  {panel.queue.map((q, i) => (
-                    <li key={`${q.side ?? 1}-${q.id}`} className="flex items-center gap-2">
-                      <span
-                        className={`flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-[#030712] ${
-                          i === 0 ? "bg-amber-300" : q.side === 2 ? "bg-violet-400" : "bg-cyan-400"
-                        }`}
-                      >
-                        {i + 1}
-                      </span>
-                      <span className={i === 0 ? "text-white" : "text-slate-400"}>
-                        node {q.id}
-                        {panel.algo === "bidirectional" && (
-                          <span className="text-slate-600"> · {q.side === 2 ? "from goal" : "from start"}</span>
-                        )}
-                      </span>
-                      <span className={`ml-auto ${i === 0 ? "text-amber-200" : "text-slate-500"}`}>
-                        {panel.algo === "bfs" ? q.key : Math.round(q.key)}
-                      </span>
-                    </li>
-                  ))}
-                  {panel.queue.length === 0 && <li className="text-slate-500">Empty: the search is finishing.</li>}
-                </ol>
-                <div className="mt-2 font-sans text-[11px] leading-snug text-slate-500">
-                  {panel.last
-                    ? `Settled node ${panel.last.id}${Number.isFinite(panel.last.key) ? ` at key ${panel.algo === "bfs" ? panel.last.key : Math.round(panel.last.key)}` : ""}. `
-                    : ""}
-                  {panel.algo === "bidirectional" && Number.isFinite(panel.mu)
-                    ? `Best meeting so far: ${Math.round(panel.mu)}. It stops when the two queue tops add up to that. `
-                    : ""}
-                  Step (or →) settles node 1 and adds its neighbours.
-                </div>
-              </div>
-            )}
-
-            <div className="mt-3 grid grid-cols-3 gap-2 text-[10px] uppercase tracking-widest text-slate-500">
-              <div>
-                <div className="text-[15px] font-bold normal-case tracking-normal text-cyan-300 tabular-nums">{panel.explored}</div>
-                settled
-              </div>
-              <div>
-                <div className="text-[15px] font-bold normal-case tracking-normal text-slate-200 tabular-nums">
-                  {panel.running ? panel.frontier : panel.hops}
-                </div>
-                {panel.running ? "frontier" : "hops"}
-              </div>
-              <div>
-                <div
-                  className={`text-[15px] font-bold normal-case tracking-normal tabular-nums ${
-                    OPTIMAL[panel.algo] ? "text-amber-300" : "text-rose-300"
-                  }`}
-                >
-                  {Number.isFinite(panel.cost) ? Math.round(panel.cost) : "…"}
-                </div>
-                path cost
-              </div>
-            </div>
-
-            {/* the five searches on this route, side by side */}
-            <div className="mt-3 space-y-1.5 border-t border-white/[0.06] pt-3">
-              {ORDER.map((a) => {
-                const v = panel.scores[a];
-                return (
-                  <div key={a} className="flex items-center gap-2 text-[10px]">
-                    <span className={`w-[84px] truncate ${a === panel.algo ? "text-white" : "text-slate-500"}`}>
-                      {ALGO_SHORT[a]}
-                    </span>
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.05]">
-                      <div
-                        className="h-full rounded-full transition-[width] duration-500"
-                        style={{
-                          width: v !== undefined ? `${(100 * v) / maxScore}%` : "0%",
-                          background: ALGO_BAR[a],
-                        }}
-                      />
-                    </div>
-                    <span className="w-8 text-right tabular-nums text-slate-400">{v ?? "…"}</span>
-                    <span
-                      className={`w-11 text-right tabular-nums ${
-                        panel.extra[a] === undefined
-                          ? "text-slate-600"
-                          : panel.extra[a]! < 0.005
-                            ? "text-emerald-300/80"
-                            : "text-rose-300"
-                      }`}
-                    >
-                      {panel.extra[a] === undefined ? "" : panel.extra[a]! < 0.005 ? "best" : `+${Math.round(100 * panel.extra[a]!)}%`}
-                    </span>
-                  </div>
-                );
-              })}
-              <div className="pt-1 font-sans text-[11px] leading-snug text-slate-500">
-                Bars are nodes settled; the right column is route cost against the best. Warm haze is congestion: edges there
-                cost up to 3× their length.
-              </div>
-              <div
-                className={`flex items-center gap-1.5 pt-1 font-sans text-[11px] leading-snug ${
-                  panel.picking ? "text-amber-200" : "text-cyan-300/80"
-                }`}
-              >
-                <MousePointerClick size={12} className="shrink-0" />
-                {panel.picking === "goal"
-                  ? "Now click where the route should end."
-                  : "Click the graph to pick your own start and goal."}
-                <a href="/how-it-works/" className="ml-auto shrink-0 text-slate-400 underline decoration-white/20 underline-offset-2 hover:text-white">
-                  How it works
-                </a>
-              </div>
-              <div className="mt-1.5 flex items-center gap-2 text-[10px] leading-snug text-rose-200/80">
-                <Ban size={12} className="shrink-0" />
-                <span className="min-w-0">{roadNote || "Drag across roads to close them, and every search reroutes."}</span>
-                {roads > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => control.current.reopenRoads()}
-                    className="ml-auto shrink-0 text-slate-400 underline decoration-white/20 underline-offset-2 hover:text-white"
-                  >
-                    Reopen {roads}
-                  </button>
-                )}
-              </div>
+              )}
+              <button type="button" onClick={() => control.current.newRoute()} className="flex items-center gap-1 hover:text-white">
+                <Shuffle size={11} /> New route
+              </button>
+              <a href="#race" className="ml-auto text-cyan-300/80 hover:text-cyan-200">
+                Compare all five in the Lab →
+              </a>
             </div>
           </div>
         )}
