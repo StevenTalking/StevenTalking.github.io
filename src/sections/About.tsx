@@ -111,7 +111,7 @@ export default function About() {
             className="space-y-6 lg:col-span-3"
           >
             <p className="text-lg leading-relaxed text-slate-300">
-              I&apos;m a Full Stack Software Engineer specializing in algorithmic design and server architecture. I thrive at the intersection of code and data.
+              I&apos;m a Full Stack Software Engineer specializing in algorithmic design and system architecture. I thrive at the intersection of code and data.
               My work is driven by the belief that even the most complex information can
               be made accessible through thoughtful, well-crafted technology.{" "}
               When I&apos;m away from my mechanical keyboard and gaming mouse, you can find me at a
