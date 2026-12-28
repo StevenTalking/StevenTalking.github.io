@@ -1,11 +1,13 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Code2, Server, BarChart3, Wrench } from "lucide-react";
+import { Code2, Server, BarChart3, Wrench, Terminal, Network } from "lucide-react";
 import SectionHeading from "@/components/SectionHeading";
 import { SKILLS } from "@/lib/data";
 
 const CATEGORY_ICONS: Record<string, typeof Code2> = {
+  languages: Terminal,
+  systems: Network,
   frontend: Code2,
   backend: Server,
   dataViz: BarChart3,
@@ -13,6 +15,24 @@ const CATEGORY_ICONS: Record<string, typeof Code2> = {
 };
 
 const SKILL_COLORS: Record<string, string> = {
+  "C": "#a8b9cc",
+  "C++": "#659ad2",
+  "Java": "#f89820",
+  "C#": "#9b4f96",
+  "Swift": "#f05138",
+  "Distributed Systems": "#22d3ee",
+  "Raft Consensus": "#a78bfa",
+  "CRDTs": "#fbbf24",
+  "Consistent Hashing": "#34d399",
+  "Load Balancing": "#38bdf8",
+  "Rate Limiting": "#f472b6",
+  "LRU Caching": "#818cf8",
+  "Bloom Filters": "#2dd4bf",
+  "Graph Search": "#fb923c",
+  "Queueing Theory": "#f87171",
+  "Supabase": "#3ecf8e",
+  "Canvas 2D": "#e879f9",
+  "Lighthouse": "#f44b21",
   "React": "#61dafb",
   "Next.js": "#94a3b8",
   "TypeScript": "#3178c6",
@@ -44,7 +64,10 @@ const SKILL_COLORS: Record<string, string> = {
   "VS Code": "#007acc",
 };
 
+const SKILL_ABBR: Record<string, string> = { "C++": "C++", "C#": "C#", "C": "C", "CRDTs": "CR" };
+
 function skillAbbr(name: string): string {
+  if (SKILL_ABBR[name]) return SKILL_ABBR[name];
   const words = name.replace(/[^a-zA-Z0-9 ]/g, " ").split(" ").filter(Boolean);
   if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
   return name.slice(0, 2).toUpperCase();
