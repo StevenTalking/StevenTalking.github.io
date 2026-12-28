@@ -8,18 +8,17 @@ export const NAV_LINKS = [
   { label: "Contact", href: "#contact" },
 ];
 
-export const PROJECTS = [
-  {
-    title: "ReSpot Scrape Health Dashboard",
-    description:
-      "An internal control center for ReSpot's facility-data scraping pipeline. Each daily run's attempts, successes and failures roll up into a success rate per brand, color-coded so a degraded run stands out. From there you drill into the failed facilities and open the raw scrape record as JSON, so debugging starts at the exact failing record instead of in the logs. A Mapbox and D3 map plots the facilities across the US.",
-    technologies: ["React", "Vite", "Tailwind CSS", "Mapbox GL JS", "D3.js"],
-    impact:
-      "Built around the first question when a run degrades: which facilities failed, and what did the scraper actually get back?",
-    github: "https://github.com/StevenTalking/ReSpot-internal-Dashboard-",
-    live: "",
-  },
-];
+export type Project = {
+  title: string;
+  description: string;
+  technologies: string[];
+  impact: string;
+  github: string;
+  live: string;
+};
+
+// Empty for now: the Projects section shows a "coming soon" card until a project is added here.
+export const PROJECTS: Project[] = [];
 
 export const SKILLS = {
   frontend: {

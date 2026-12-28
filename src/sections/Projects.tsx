@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ExternalLink, Github, ArrowUpRight } from "lucide-react";
+import { ExternalLink, Github, ArrowUpRight, Sparkles } from "lucide-react";
 import SectionHeading from "@/components/SectionHeading";
 import GlowCard from "@/components/GlowCard";
 import { PROJECTS } from "@/lib/data";
@@ -43,6 +43,8 @@ export default function Projects() {
 
       <div className="relative mx-auto max-w-6xl px-6 lg:px-8">
         <SectionHeading label="Work" title="Featured Projects" />
+
+        {PROJECTS.length === 0 && <ComingSoon />}
 
         <div className={`grid gap-6 ${PROJECTS.length > 1 ? "md:grid-cols-2" : "mx-auto max-w-3xl"}`}>
           {PROJECTS.map((project, i) => {
@@ -185,5 +187,60 @@ export default function Projects() {
         </motion.div>
       </div>
     </section>
+  );
+}
+
+function ComingSoon() {
+  const accent = PROJECT_ACCENTS[0];
+  return (
+    <div className="mx-auto max-w-3xl">
+      <GlowCard delay={0}>
+        <div className="-mx-6 -mt-6 mb-6 overflow-hidden sm:-mx-8 sm:-mt-8">
+          <div className={`h-[3px] bg-gradient-to-r ${accent.bar}`} />
+          <div
+            className="flex items-center gap-2 border-b border-white/[0.05] px-3 py-2"
+            style={{ background: "rgba(15,15,25,0.6)" }}
+          >
+            <div className="flex items-center gap-1">
+              <div className="h-2 w-2 rounded-full bg-[#ff5f57]/60" />
+              <div className="h-2 w-2 rounded-full bg-[#febc2e]/60" />
+              <div className="h-2 w-2 rounded-full bg-[#28c840]/60" />
+            </div>
+          </div>
+          <div
+            className="relative flex h-32 items-center justify-center"
+            style={{ background: `linear-gradient(135deg, ${accent.bg} 0%, transparent 70%)` }}
+          >
+            <div className="w-2/3 space-y-2 opacity-40">
+              <div className="h-1.5 w-1/2 animate-pulse rounded-full motion-reduce:animate-none" style={{ background: accent.stripe }} />
+              <div className="h-1 w-2/3 animate-pulse rounded-full motion-reduce:animate-none" style={{ background: accent.stripe }} />
+              <div className="mt-3 flex gap-2">
+                <div className="h-8 flex-1 animate-pulse rounded motion-reduce:animate-none" style={{ background: accent.stripe }} />
+                <div className="h-8 flex-1 animate-pulse rounded motion-reduce:animate-none" style={{ background: accent.stripe, opacity: 0.6 }} />
+                <div className="h-8 flex-1 animate-pulse rounded motion-reduce:animate-none" style={{ background: accent.stripe, opacity: 0.4 }} />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="text-center">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-400/[0.06] px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-cyan-300">
+            <Sparkles size={12} />
+            Coming soon
+          </div>
+          <h3 className="mb-3 text-xl font-bold tracking-tight text-white">New project in the works</h3>
+          <p className="mx-auto max-w-lg text-sm leading-relaxed text-slate-300">
+            Something new is on the way. Check back soon, or see what I&apos;m building right now in the Lab below.
+          </p>
+          <a
+            href="#lab"
+            className="mt-6 inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2 text-sm font-medium text-white transition-colors duration-300 hover:border-cyan-400/40 hover:text-cyan-300"
+          >
+            Explore the Lab
+            <ArrowUpRight size={14} />
+          </a>
+        </div>
+      </GlowCard>
+    </div>
   );
 }

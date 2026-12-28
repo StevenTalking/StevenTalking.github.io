@@ -103,7 +103,7 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
     return [
       go("Home", "hero", "top hero shortest path"),
       go("About", "about"),
-      go("Projects", "projects", "respot work"),
+      go("Projects", "projects", "work coming soon"),
       go("Lab", "lab", "demos systems"),
       lab("System design sandbox", "sandbox", "load balancer cache database bottleneck scaling architecture demo"),
       lab("Collaborative editing lab", "collab", "crdt offline merge google docs sync demo"),
