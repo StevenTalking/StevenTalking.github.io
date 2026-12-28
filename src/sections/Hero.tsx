@@ -164,7 +164,7 @@ export default function Hero() {
           >
             <span className="font-semibold text-white">Full Stack Software Engineer</span> specializing in{" "}
             <span className="font-semibold text-cyan-300">algorithmic design</span> and{" "}
-            <span className="font-semibold text-cyan-300">server architecture</span>. I craft polished, performant
+            <span className="font-semibold text-cyan-300">system architecture</span>. I craft polished, performant
             technologies that turn complex data into <span className="font-semibold text-white">clear insights</span>.
           </motion.p>
 
