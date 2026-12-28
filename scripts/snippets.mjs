@@ -10,6 +10,11 @@ const SOURCES = {
   "src/lib/bloom.ts": ["BloomFilter", "hash32", "bloomFalsePositiveRate", "bloomBestK"],
   "src/lib/sandbox.ts": ["Pipeline", "queueFactor", "zipfHitRatio"],
   "src/lib/crdt.ts": ["TextCRDT", "newer"],
+  "src/lib/storage.ts": ["BTree", "LSMTree"],
+  "src/lib/quorum.ts": ["QuorumStore"],
+  "src/lib/queue.ts": ["MessageQueue"],
+  "src/lib/concurrency.ts": ["Scheduler"],
+  "src/lib/structures.ts": ["BinaryHeap", "Trie", "editDistance"],
   "src/lib/pathfinding.ts": ["createSearch", "createBidirectional", "MinHeap", "closeEdgesCrossing"],
 };
 
