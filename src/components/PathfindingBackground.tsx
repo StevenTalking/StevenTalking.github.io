@@ -104,7 +104,7 @@ function makeSprite(rgb: string, size = 64) {
 function heroCaption(p: Panel): string {
   if (p.picking === "goal") return "Now pick where the route should end.";
   const name = ALGO_LABEL[p.algo];
-  if (p.running) return `Live: ${name} searching for the fastest route across this map, ${p.explored} stops checked so far.`;
+  if (p.running) return `Live: ${name} is looking for the fastest route across this map, ${p.explored} stops checked so far.`;
   const bfs = p.scores.bfs;
   if (!OPTIMAL[p.algo]) {
     const more = Math.round(100 * (p.extra[p.algo] ?? 0));
