@@ -113,7 +113,10 @@ export default function About() {
             <p className="text-lg leading-relaxed text-slate-300">
               I&apos;m a Full Stack Software Engineer specializing in algorithmic design and server architecture. I thrive at the intersection of code and data.
               My work is driven by the belief that even the most complex information can
-              be made accessible through thoughtful, well-crafted technology.
+              be made accessible through thoughtful, well-crafted technology.{" "}
+              When I&apos;m away from my mechanical keyboard and gaming mouse, you can find me at a
+              brewery or screaming at the Los Angeles Angels Major League Baseball team (sometimes
+              both simultaneously).
             </p>
             <p className="text-base leading-relaxed text-slate-300">
               With a strong foundation in{" "}
